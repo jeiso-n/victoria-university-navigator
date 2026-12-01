@@ -326,10 +326,22 @@ async function run() {
       assertNoBrowserErrors('System prefers-color-scheme dark/light');
     });
 
-    await test('Desktop index.html loads with 2D/3D toggle and working 2D search', async () => {
+    await test('Desktop index.html loads with 3D View launcher, zero "2D MAP" header clutter, unified blue header, and working 2D search', async () => {
       resetErrors();
       await cdp.navigate(`${baseUrl}/index.html`);
-      await cdp.waitFor("document.getElementById('btn-mode-2d') && document.getElementById('btn-mode-3d')");
+      await cdp.waitFor("document.getElementById('btn-mode-3d') && document.getElementById('vu-theme-toggle')");
+
+      const headerAudit = await cdp.eval(`(() => {
+        const hdr = document.querySelector('header');
+        return {
+          has2dMapText: hdr.innerText.toUpperCase().includes('2D MAP'),
+          headerBg: getComputedStyle(hdr).backgroundColor,
+          drawerBg: getComputedStyle(document.querySelector('.nav-drawer-header')).backgroundColor,
+        };
+      })()`);
+      assert.equal(headerAudit.has2dMapText, false, 'Unnecessary "2D MAP" text must not appear in site header');
+      assert.equal(headerAudit.headerBg, 'rgb(2, 132, 199)', `Expected unified blue header, got ${headerAudit.headerBg}`);
+      assert.equal(headerAudit.drawerBg, 'rgb(2, 132, 199)', `Expected matching blue drawer header, got ${headerAudit.drawerBg}`);
 
       // Trigger 2D globalSearch
       const resultText = await cdp.eval(`(() => {
@@ -860,8 +872,8 @@ async function run() {
       assert.equal(await cdp.eval("localStorage.getItem('vu_theme_v1')"), 'light');
       assert.equal(await cdp.eval("document.getElementById('vu3d-theme-toggle').getAttribute('data-theme-icon')"), 'sun');
 
-      // Exit back to 2D MAP and verify Dark Mode contrast on directions.html dropdowns & floor headings (ui1.png check)
-      await cdp.eval("document.getElementById('btn-mode-2d').click()");
+      // Exit back to 2D View via 3D topbar button and verify Dark Mode contrast on directions.html dropdowns & floor headings
+      await cdp.eval("document.getElementById('vu3d-back-2d').click()");
       const stillOpen = await cdp.eval("document.getElementById('vu-3d-overlay').classList.contains('open')");
       assert.equal(stillOpen, false);
 
@@ -1182,18 +1194,19 @@ async function run() {
       assertNoBrowserErrors('Mobile directions.html & floor-3.html');
     });
 
-    await test('Responsive viewport matrix (320x568, 360x800, 375x812, 390x844, 430x932, 768x1024, 844x390 landscape, 1280x800, 1920x1080), Dark Mode, Developer Credits & Zero-Overflow', async () => {
+    await test('Responsive viewport matrix (320x568, 360x800, 375x812, 390x844, 430x932, 768x1024, 844x390, 1280x800, 1365x768, 1920x1080): Blue Header, No 2D MAP Text, Theme Toggle Fit, No Overlap & Scrollbar Safety', async () => {
       resetErrors();
       const matrix = [
-        { width: 320, height: 568, mobile: true, expectMobile: true, snapHome: 'redesign_home_320_light.png', snapFloor: null },
-        { width: 360, height: 800, mobile: true, expectMobile: true, snapHome: null, snapFloor: 'redesign_floor_b2_360_light.png' },
-        { width: 375, height: 812, mobile: true, expectMobile: true, snapHome: null, snapFloor: null },
-        { width: 390, height: 844, mobile: true, expectMobile: true, snapHome: 'redesign_home_390_light.png', snapFloor: null },
-        { width: 430, height: 932, mobile: true, expectMobile: true, snapHome: null, snapFloor: null },
-        { width: 768, height: 1024, mobile: true, expectMobile: true, snapHome: null, snapFloor: null },
-        { width: 844, height: 390, mobile: true, expectMobile: true, snapHome: null, snapFloor: null, snapMap: 'verify_mobile_landscape_844x390.png' },
-        { width: 1280, height: 800, mobile: false, expectMobile: false, snapHome: 'redesign_home_desktop_1280_light.png', snapFloor: null },
-        { width: 1920, height: 1080, mobile: false, expectMobile: false, snapHome: null, snapFloor: null },
+        { width: 320, height: 568, mobile: true, expectMobile: true, snapHome: 'fix_home_320_light.png', snapDark: 'fix_home_320_dark.png', snapFloor: null },
+        { width: 360, height: 800, mobile: true, expectMobile: true, snapHome: null, snapDark: null, snapFloor: 'redesign_floor_b2_360_light.png' },
+        { width: 375, height: 812, mobile: true, expectMobile: true, snapHome: null, snapDark: null, snapFloor: null },
+        { width: 390, height: 844, mobile: true, expectMobile: true, snapHome: 'fix_home_390_light.png', snapDark: 'fix_home_390_dark.png', snapFloor: null },
+        { width: 430, height: 932, mobile: true, expectMobile: true, snapHome: null, snapDark: null, snapFloor: null },
+        { width: 768, height: 1024, mobile: true, expectMobile: true, snapHome: null, snapDark: null, snapFloor: null },
+        { width: 844, height: 390, mobile: true, expectMobile: true, snapHome: null, snapDark: null, snapFloor: null, snapMap: 'verify_mobile_landscape_844x390.png' },
+        { width: 1280, height: 800, mobile: false, expectMobile: false, snapHome: 'fix_home_desktop_1280_light.png', snapDark: 'fix_home_desktop_1280_dark.png', snapFloor: null },
+        { width: 1365, height: 768, mobile: false, expectMobile: false, snapHome: 'fix_home_desktop_1365_light.png', snapDark: 'fix_home_desktop_1365_dark.png', snapFloor: null },
+        { width: 1920, height: 1080, mobile: false, expectMobile: false, snapHome: null, snapDark: null, snapFloor: null },
       ];
 
       for (const vp of matrix) {
@@ -1207,17 +1220,41 @@ async function run() {
         await cdp.waitFor("window.__VU_NAVIGATOR__ && document.getElementById('home-launch-3d')");
 
         const check = await cdp.eval(`(() => {
+          const hdr = document.querySelector('header');
           const headerRect = document.querySelector('header .header-inner')?.getBoundingClientRect();
-          const themeRect = document.getElementById('vu-theme-toggle')?.getBoundingClientRect();
+          const themeEl = document.getElementById('vu-theme-toggle');
+          const themeRect = themeEl?.getBoundingClientRect();
+          const clientW = document.documentElement.clientWidth;
+          const visibleHeaderItems = [
+            document.querySelector('header .header-brand'),
+            document.querySelector('header .site-nav'),
+            document.querySelector('header .header-search-wrapper'),
+            document.getElementById('btn-mode-3d'),
+            themeEl,
+            document.getElementById('nav-hamburger'),
+          ].filter(el => el && getComputedStyle(el).display !== 'none' && !el.hidden && el.getBoundingClientRect().width > 0);
+          let hasOverlap = false;
+          for (let i = 0; i < visibleHeaderItems.length - 1; i++) {
+            const a = visibleHeaderItems[i].getBoundingClientRect();
+            const b = visibleHeaderItems[i + 1].getBoundingClientRect();
+            if (a.right > b.left + 1) hasOverlap = true;
+          }
           const creditLink = document.querySelector('footer .dev-credit a');
           const creditSpan = document.querySelector('footer .dev-credit');
           return {
             isMobileMode: window.__VU_NAVIGATOR__.isMobileMode,
             scrollWidth: document.documentElement.scrollWidth,
+            clientW,
             innerWidth: window.innerWidth,
-            noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
-            headerRightFits: headerRect ? headerRect.right <= window.innerWidth + 1 : false,
-            themeRightFits: themeRect ? themeRect.right <= window.innerWidth + 1 : false,
+            noOverflow: document.documentElement.scrollWidth <= clientW + 1,
+            scrollbarGutter: getComputedStyle(document.documentElement).scrollbarGutter,
+            headerBg: getComputedStyle(hdr).backgroundColor,
+            drawerBg: getComputedStyle(document.querySelector('.nav-drawer-header')).backgroundColor,
+            has2dMapText: hdr.innerText.toUpperCase().includes('2D MAP'),
+            headerRightFits: headerRect ? headerRect.right <= clientW + 1 : false,
+            themeRightFits: themeRect ? (themeRect.right <= clientW - 1 && themeRect.left >= 0 && themeRect.width >= 34 && themeRect.height >= 34) : false,
+            themeRectRight: themeRect ? Number(themeRect.right.toFixed(1)) : -1,
+            hasOverlap,
             btn3dHidden: Boolean(document.getElementById('btn-mode-3d')?.hidden),
             creditText: creditSpan ? creditSpan.textContent.trim() : '',
             creditHref: creditLink ? creditLink.getAttribute('href') : '',
@@ -1226,9 +1263,14 @@ async function run() {
           };
         })()`);
         assert.equal(check.isMobileMode, vp.expectMobile, `Viewport ${vp.width}x${vp.height} mobile detection mismatch`);
-        assert.equal(check.noOverflow, true, `Horizontal overflow on index.html at ${vp.width}x${vp.height} (scrollWidth=${check.scrollWidth}, innerWidth=${check.innerWidth})`);
-        assert.equal(check.headerRightFits, true, `Header overflowed right edge at ${vp.width}x${vp.height}`);
-        assert.equal(check.themeRightFits, true, `Theme toggle button clipped past right edge at ${vp.width}x${vp.height}`);
+        assert.equal(check.noOverflow, true, `Horizontal overflow on index.html at ${vp.width}x${vp.height} (scrollWidth=${check.scrollWidth}, clientW=${check.clientW})`);
+        assert.equal(check.scrollbarGutter, 'stable', `Expected scrollbar-gutter: stable on html at ${vp.width}x${vp.height}`);
+        assert.equal(check.has2dMapText, false, `Header must not display "2D MAP" wording at ${vp.width}x${vp.height}`);
+        assert.equal(check.headerBg, 'rgb(2, 132, 199)', `Header must be VU blue in Light mode at ${vp.width}x${vp.height}`);
+        assert.equal(check.drawerBg, 'rgb(2, 132, 199)', `Drawer header must be VU blue in Light mode at ${vp.width}x${vp.height}`);
+        assert.equal(check.headerRightFits, true, `Header overflowed clientWidth at ${vp.width}x${vp.height}`);
+        assert.equal(check.themeRightFits, true, `Theme toggle clipped or overlapped scrollbar at ${vp.width}x${vp.height} (themeRight=${check.themeRectRight}, clientW=${check.clientW})`);
+        assert.equal(check.hasOverlap, false, `Header items overlapped at ${vp.width}x${vp.height}`);
         assert.equal(check.btn3dHidden, vp.expectMobile);
         assert.equal(check.creditText, 'Designed & Developed by Joel Muganzi Jeison');
         assert.equal(check.creditHref, 'https://jeiso-n.github.io/joel-muganzi-portfolio/');
@@ -1239,21 +1281,44 @@ async function run() {
           await snapMobile(vp.snapHome);
         }
 
-        // Capture Dark Mode homepage at 390x844 and 1280x800 + verify charcoal dark palette
-        if ((vp.width === 390 && vp.height === 844) || (vp.width === 1280 && vp.height === 800)) {
-          await cdp.eval("document.getElementById('vu-theme-toggle').click()");
-          await new Promise(r => setTimeout(r, 250));
-          const darkCheck = await cdp.eval(`(() => ({
+        // Verify Dark Mode keeps the EXACT same blue header + charcoal page body + theme toggle fit
+        await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+        await new Promise(r => setTimeout(r, 200));
+        const darkCheck = await cdp.eval(`(() => {
+          const hdr = document.querySelector('header');
+          const themeRect = document.getElementById('vu-theme-toggle').getBoundingClientRect();
+          const clientW = document.documentElement.clientWidth;
+          return {
             theme: document.documentElement.getAttribute('data-theme'),
             bodyBg: getComputedStyle(document.body).backgroundColor,
             cardBg: getComputedStyle(document.getElementById('floorSelector')).backgroundColor,
-          }))()`);
-          assert.equal(darkCheck.theme, 'dark');
-          assert.equal(darkCheck.bodyBg, 'rgb(13, 17, 23)');
-          assert.notEqual(darkCheck.cardBg, 'rgb(255, 255, 255)');
-          await snapMobile(vp.width === 390 ? 'redesign_home_390_dark.png' : 'redesign_home_desktop_1280_dark.png');
-          await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+            headerBg: getComputedStyle(hdr).backgroundColor,
+            drawerBg: getComputedStyle(document.querySelector('.nav-drawer-header')).backgroundColor,
+            themeRightFits: themeRect.right <= clientW - 1 && themeRect.left >= 0,
+            icon: document.getElementById('vu-theme-toggle').getAttribute('data-theme-icon'),
+          };
+        })()`);
+        assert.equal(darkCheck.theme, 'dark');
+        assert.equal(darkCheck.bodyBg, 'rgb(13, 17, 23)');
+        assert.notEqual(darkCheck.cardBg, 'rgb(255, 255, 255)');
+        assert.equal(darkCheck.headerBg, 'rgb(2, 132, 199)', `Header must stay exact same VU blue in Dark mode at ${vp.width}x${vp.height}`);
+        assert.equal(darkCheck.drawerBg, 'rgb(2, 132, 199)', `Drawer header must stay exact same VU blue in Dark mode at ${vp.width}x${vp.height}`);
+        assert.equal(darkCheck.themeRightFits, true, `Theme toggle clipped in Dark mode at ${vp.width}x${vp.height}`);
+        assert.equal(darkCheck.icon, 'moon');
+        if (vp.snapDark) {
+          await snapMobile(vp.snapDark);
         }
+        // On 390x844 mobile, also test opening & closing the mobile navigation drawer
+        if (vp.width === 390 && vp.height === 844) {
+          await cdp.eval("document.getElementById('nav-hamburger').click()");
+          await new Promise(r => setTimeout(r, 320));
+          assert.equal(await cdp.eval("document.getElementById('nav-drawer').classList.contains('open')"), true);
+          await snapMobile('fix_mobile_drawer_390_dark.png');
+          await cdp.eval("document.getElementById('nav-drawer-close').click()");
+          await new Promise(r => setTimeout(r, 200));
+          assert.equal(await cdp.eval("document.getElementById('nav-drawer').classList.contains('open')"), false);
+        }
+        await cdp.eval("document.getElementById('vu-theme-toggle').click()");
 
         // Test tapping a room on Ground Floor in Mobile 2D Navigator at 390x844 (verifies a1.png black focus ring fix)
         if (vp.width === 390 && vp.height === 844) {

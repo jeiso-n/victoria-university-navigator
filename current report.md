@@ -40,9 +40,20 @@ All 11 SVG floor plans in `floors/` were parsed with nested SVG affine transform
 
 ---
 
-## 2. Interactive Map Unification, Sun/Moon Theme Toggle & Map Legend (Latest Milestone)
+## 2. Unified Blue Header, Theme Toggle Fit, Scrollbar Safety & Map Unification (Latest Milestone)
 
-### 2.1 Icon-Based Sun/Moon Theme Toggle (`js/2d/map-legend.js`, `js/3d/navigation-ui.js`, `js/2d/mobile-navigator.js`, `css/style.css`)
+### 2.1 Header, Theme Colour & Viewport Overflow Corrections (`m1.png` Root-Cause Fixes)
+1. **Removed Unnecessary `"2D MAP"` Header Wording (`js/3d/navigation-ui.js`):**
+   - Removed the redundant `"2D MAP"` pill from the site header across both desktop and mobile (since the interactive 2D map is now the default 2D experience everywhere on the site).
+   - Preserved full desktop 3D access via a sleek frosted **`3D View`** button (`#btn-mode-3d`) in the desktop header (returning to 2D via `#vu3d-back-2d` inside the 3D overlay), and kept `#btn-mode-3d` hidden on mobile so the mobile header cleanly prioritizes **VU Brand**, **Sun/Moon Theme Toggle**, and **Hamburger Menu (`☰`)**.
+2. **Consistent Victoria University Blue Header in BOTH Light & Dark Modes (`css/style.css`):**
+   - Unified `<header>` and `.nav-drawer-header` across **both Light and Dark modes** using the existing mobile drawer's Victoria University Blue palette (`--vu-header-blue: #0284c7`, `--vu-header-gradient: linear-gradient(135deg, #0369a1 0%, #0284c7 100%)`, `--vu-header-border: rgba(125, 211, 252, 0.36)`).
+   - Styled the brand logo with a crisp white crest badge, white brand & nav typography, high-contrast active white pill (`#ffffff` / `#0369a1`), frosted translucent header search input (`#ffffff` on focus), frosted `3D View` pill, and crisp circular Sun/Moon toggle that remains unmistakable against the blue header in both themes while all page content continues to respect Light and Charcoal Dark themes.
+3. **Eliminated `1365×768` (`m1.png`) Header Overflow, Theme Toggle Clipping & Scrollbar Overlap (`css/style.css`):**
+   - **Root Cause Fixed:** At `1365×768`, the old `@media (max-width: 1360px)` breakpoint missed by 5px while fixed-width search + `[2D MAP | 3D MAP]` pushed `#vu-theme-toggle` past `clientWidth` underneath the Windows scrollbar.
+   - **Permanent Fix:** Added `scrollbar-gutter: stable` on `html`, eliminated `100vw` width usage on fixed overlays (`.vu-mobile-2d-overlay` now uses `width: 100%`), made `.header-search-wrapper` flex gracefully (`flex: 0 1 205px; min-width: 135px`) with right-aligned `.search-results`, and calibrated clean responsive breakpoints (`<= 1400px`, `<= 1160px`, compact header `<= 1040px` / landscape phones).
+
+### 2.2 Icon-Based Sun/Moon Theme Toggle (`js/2d/map-legend.js`, `js/3d/navigation-ui.js`, `js/2d/mobile-navigator.js`, `css/style.css`)
 - Replaced all text-based `Light`/`Dark` buttons (`#vu-theme-toggle` header, `#vu3d-theme-toggle` Desktop 3D overlay, `#vu2d-theme-toggle` Mobile 2D overlay) with a consistent circular **Lucide SVG Sun/Moon icon toggle** (zero visible text words, zero emojis).
 - **Behavior:** Light theme active → **Sun icon** (`data-theme-icon="sun"`, `aria-pressed="false"`); Dark theme active → **Moon icon** (`data-theme-icon="moon"`, `aria-pressed="true"`), with smooth animated crossfade/rotation (respecting `prefers-reduced-motion`), accessible `aria-label` + `title` tooltips, keyboard `:focus-visible` ring, `prefers-color-scheme` auto-detection, live OS theme listening, and `localStorage` (`vu_theme_v1`) persistence without disrupting active navigation.
 
@@ -86,8 +97,10 @@ All 11 SVG floor plans in `floors/` were parsed with nested SVG affine transform
   - **Sun/Moon Icon Theme Toggle:** Verified zero text inside `#vu-theme-toggle`, `#vu3d-theme-toggle`, and `#vu2d-theme-toggle`; Sun icon active in Light mode, Moon icon active in Dark mode; automatic `prefers-color-scheme: dark` detection, live OS switching, and `localStorage` persistence.
   - **Unified Interactive 2D Maps & Zero Static Embeds:** Verified `0` `<object type="image/svg+xml">` embeds across `index.html`, `floors/floor-b2.html`, `floor-g.html`, `floor-4.html`, `floor-5.html`, and `floor-9.html`; verified each floor auto-loads its exact interactive `.vu2d-svg` with idle hidden states cleanly collapsed (`pinnedHiddenWhenIdle && destHiddenWhenIdle`).
   - **Map Legend / Map Key Verification:** Verified Desktop side-by-side `.vu-emap-legend-panel` (`legendRect.left >= stageRect.right - 2`) with all `23` audited visual entries; verified Mobile **Map Key** bottom sheet (`#vu-legend-modal`) opens and closes cleanly **during active Follow Navigation** (Ground Floor → Floor 9 Cafeteria) without changing floor, step, room, or route.
-  - **Full Responsive Viewport Matrix (`320×568`, `360×800`, `375×812`, `390×844`, `430×932`, `768×1024`, `844×390` landscape, `1280×800`, `1920×1080`):** Zero horizontal overflow (`scrollWidth <= innerWidth + 1`), `headerRightFits && themeRightFits`, zero Three.js downloads on mobile, full desktop Three.js 3D & WebGL fallback intact.
-  - Visually inspected captured Light & Dark screenshots (`unify_desktop_home_interactive_light.png`, `unify_desktop_home_interactive_dark.png`, `unify_desktop_floor_b2_legend.png`, `unify_desktop_floor_4_interactive.png`, `unify_mobile_follow_legend_light.png`, `unify_mobile_follow_legend_dark.png`, `redesign_home_320_light.png`, `redesign_home_390_dark.png`, `redesign_floor_b2_360_light.png`, `redesign_floor_b2_360_dark.png`).
+  - **Full Responsive Viewport Matrix (`320×568`, `360×800`, `375×812`, `390×844`, `430×932`, `768×1024`, `844×390` landscape, `1280×800`, `1365×768`, `1920×1080`):**
+    - Verified `scrollbar-gutter: stable` on `html`, zero horizontal overflow (`scrollWidth <= clientWidth + 1`), zero header item overlap (`hasOverlap === false`), zero `"2D MAP"` wording in `<header>`, identical VU Blue header & drawer header (`rgb(2, 132, 199)`) in both Light and Dark modes, and `#vu-theme-toggle` fully inside `clientWidth` (never under scrollbar) across all 10 viewports.
+    - Verified mobile drawer opens/closes cleanly, zero Three.js downloads on mobile, and full desktop Three.js 3D + WebGL fallback intact.
+    - Visually inspected captured Light & Dark screenshots (`fix_home_desktop_1365_light.png`, `fix_home_desktop_1365_dark.png`, `fix_home_desktop_1280_dark.png`, `fix_home_390_light.png`, `fix_home_390_dark.png`, `fix_home_320_light.png`, `fix_home_320_dark.png`, `fix_mobile_drawer_390_dark.png`, plus interactive map & legend captures).
 
 ### 4.3 Redesign Documentation Report
 - Updated structured Word report: [`VICTORIA-UNIVERSITY-NAVIGATOR-UI-UX-REDESIGN-REPORT.docx`](VICTORIA-UNIVERSITY-NAVIGATOR-UI-UX-REDESIGN-REPORT.docx) (excluded from GitHub Pages static publishing by `.github/workflows/deploy-pages.yml`).

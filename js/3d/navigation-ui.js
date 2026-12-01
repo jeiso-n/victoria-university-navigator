@@ -148,14 +148,14 @@ class NavigatorController {
   syncResponsiveModeUI() {
     document.documentElement.classList.toggle('vu-mobile-device', this.isMobileMode);
     const b3 = document.getElementById('btn-mode-3d');
-    const b2 = document.getElementById('btn-mode-2d');
+    const toggleWrap = document.getElementById('vu-mode-toggle');
     if (b3) {
       b3.hidden = this.isMobileMode;
       b3.style.display = this.isMobileMode ? 'none' : '';
     }
-    if (b2) {
-      b2.textContent = this.isMobileMode ? '2D MAP' : '2D MAP';
-      b2.setAttribute('title', this.isMobileMode ? 'Open Interactive 2D Campus Map' : '2D Map View');
+    if (toggleWrap) {
+      toggleWrap.hidden = this.isMobileMode;
+      toggleWrap.style.display = this.isMobileMode ? 'none' : '';
     }
     document.querySelectorAll('.card-3d-link').forEach(btn => {
       btn.innerHTML = this.isMobileMode ? '<span>🧭</span> Navigate on Map' : '<span>🧭</span> Navigate in 3D';
@@ -222,39 +222,24 @@ class NavigatorController {
     const headerInner = document.querySelector('header .header-inner');
     if (!headerInner) return;
 
-    if (!document.getElementById('vu-mode-toggle')) {
-      const toggle = document.createElement('div');
-      toggle.id = 'vu-mode-toggle';
-      toggle.className = 'vu-mode-toggle';
-      toggle.setAttribute('role', 'group');
-      toggle.setAttribute('aria-label', 'Switch between 2D Map and 3D Map');
-      toggle.innerHTML = `
-        <button type="button" class="vu-mode-btn active" data-mode="2d" id="btn-mode-2d">2D MAP</button>
-        <button type="button" class="vu-mode-btn" data-mode="3d" id="btn-mode-3d">3D MAP</button>
-      `;
+    // Desktop-only 3D Map launcher (no unnecessary "2D MAP" wording in header; 2D interactive map is the default everywhere)
+    if (!document.getElementById('btn-mode-3d')) {
+      const btn3d = document.createElement('button');
+      btn3d.type = 'button';
+      btn3d.id = 'btn-mode-3d';
+      btn3d.className = 'vu-mode-btn vu-header-3d-btn';
+      btn3d.dataset.mode = '3d';
+      btn3d.textContent = '3D View';
+      btn3d.setAttribute('title', 'Launch Interactive 3D Building');
+      btn3d.setAttribute('aria-label', 'Launch Interactive 3D Building');
+      btn3d.addEventListener('click', () => this.switchTo3D());
 
       const hamburger = headerInner.querySelector('.nav-hamburger');
       if (hamburger && hamburger.parentNode === headerInner) {
-        headerInner.insertBefore(toggle, hamburger);
+        headerInner.insertBefore(btn3d, hamburger);
       } else {
-        headerInner.appendChild(toggle);
+        headerInner.appendChild(btn3d);
       }
-
-      toggle.querySelector('#btn-mode-2d').addEventListener('click', () => {
-        if (this.isMobileMode) {
-          this.openMobile2D({ floor: detectInitialFloorFromPage() || this.activeFloor || 'G' });
-        } else if (this.is3DActive) {
-          this.switchTo2D();
-        } else {
-          const embeddedHost = document.querySelector('[data-vu-interactive-map]');
-          if (embeddedHost) {
-            embeddedHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else {
-            this.openMobile2D({ floor: detectInitialFloorFromPage() || this.activeFloor || 'G' });
-          }
-        }
-      });
-      toggle.querySelector('#btn-mode-3d').addEventListener('click', () => this.switchTo3D());
     }
 
     if (!document.getElementById('vu-theme-toggle')) {
