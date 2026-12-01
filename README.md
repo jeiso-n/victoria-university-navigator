@@ -6,7 +6,9 @@ A responsive, static 2D + 3D indoor campus-navigation website for **Victoria Uni
 
 ## Key Features
 
-- **Unified 2D / 3D Mode Toggle:** Switch anytime between `2D MAP` and `3D MAP` from the site header, `directions.html` room cards (`🧭 Navigate in 3D`), floor pages (`Explore in 3D`), or homepage CTA while keeping your selected floor, room, and search query in sync.
+- **Adaptive Desktop (2D + 3D) & Mobile (2D-Only Interactive SVG) Architecture:**
+  - **Desktop:** Switch anytime between `2D MAP` and `3D MAP` from the site header, `directions.html` room cards (`🧭 Navigate in 3D`), floor pages (`Explore in 3D`), or homepage CTA while keeping your selected floor, room, and search query in sync.
+  - **Mobile:** Automatically launches a fast, dedicated **Interactive 2D SVG Navigator** (`js/2d/svg-map-engine.js`, `js/2d/mobile-navigator.js`) with pinch-to-zoom, drag-to-pan, tap-to-select rooms, live search, SVG corridor route overlays, and step-by-step **Follow Navigation** across all 12 levels—without downloading or initializing Three.js.
 - **Procedural 12-Storey Three.js Building (`B2`–`9`):** Generates floor slabs, exterior curtain walls, doorway-split interior partitions (`#06c` SVG door openings), room footprints, a central dual-elevator core (two side-by-side purple elevators) with physically attached wrap-around directional staircases (`Right = UP`, `Left = DOWN`), Ground Floor entrance canopy, Floor 4 renovation zone, and room labels directly from normalized SVG coordinates (`[-16, +16]m × [-27, +27]m`).
 - **Multistorey Exploration Views:**
   - `Full Building` (entire 12-level Market Plaza Tower)

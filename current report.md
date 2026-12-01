@@ -1,16 +1,18 @@
-# Victoria University 3D Indoor Navigator — Current Report
+# Victoria University 2D + 3D Indoor Navigator — Current Report
 
 - **Repository:** `d:\Projects\victoria-university-navigator` (Remote: `https://github.com/jeiso-n/victoria-university-navigator.git`)
 - **Active Branch:** `main` (synchronized with `feat/3d-indoor-navigator`)
-- **Last Updated:** 2026-11-26
-- **Objective:** Transform Victoria University Navigator into a unified 2D + 3D indoor navigation product covering all 12 levels (`B2` through `9`) of Market Plaza Tower, Kampala, Uganda, with procedural Three.js building geometry derived from the existing SVG floor plans, shared room/restroom database, dual-elevator + directional staircase circulation core, multi-floor A* pathfinding, turn-by-turn directions, and seamless 2D/3D mode switching.
+- **Last Updated:** 2026-12-01
+- **Objective:** Deliver a production-ready, dual-experience indoor campus navigation application for **Victoria University, Market Plaza Tower** (Kampala, Uganda) across all 12 levels (`Basement 2` through `Floor 9`):
+  - **Desktop:** Unified 2D SVG + Three.js 3D interactive multistorey navigator with 2D/3D switching.
+  - **Mobile:** Dedicated, mobile-first **Interactive 2D SVG Navigator** (zero Three.js download or initialization on mobile) reusing the exact same room database, navigation graph, and multi-floor A* pathfinder.
 
 ---
 
 ## 1. Repository & Architectural Audit
 
 ### 1.1 Available Floor Plans & Coordinate Normalization
-All 11 SVG floor plans in `floors/` were parsed with nested SVG affine transformations (`matrix(...)` / `translate(...)`) by `scripts/extract_svg_data.py` and normalized into a shared Three.js world coordinate system (`X ∈ [-16, +16]` m, `Z ∈ [-27, +27]` m, `32m × 54m`, `4.2m` floor-to-floor height):
+All 11 SVG floor plans in `floors/` were parsed with nested SVG affine transformations (`matrix(...)` / `translate(...)`) by `scripts/extract_svg_data.py` and normalized into a shared world coordinate system (`X ∈ [-16, +16]` m, `Z ∈ [-27, +27]` m, `32m × 54m`, `4.2m` floor-to-floor height), powering both the Desktop 3D building and the Mobile Interactive 2D SVG map engine:
 
 | Floor | Display Label | HTML Page | SVG Floor Plan | Walls (Clean) | Doors (`#06c`) | Elevator & Stair Core | Notes |
 |---|---|---|---|---:|---:|---|---|
@@ -31,30 +33,27 @@ All 11 SVG floor plans in `floors/` were parsed with nested SVG affine transform
 - **Completed floors:** `12` (`Basement 2` through `Floor 9`)
 - **Floors with SVG plans:** `11` (`B2`–`3`, `5`–`9`)
 - **Total rooms/facilities mapped:** `138` (including `Main Entrance`, `Exit`, and `8` SVG-verified `Restroom` facilities across `G`, `1`, `2`, `5`, `6`, `7`, `8`, `9`)
-- **Rooms/facilities with SVG-verified 3D positions (`verified-svg`):** `126`
+- **Rooms/facilities with SVG-verified positions (`verified-svg`):** `126`
 - **Rooms estimated from written directions (`estimated-from-directions`):** `10`
 - **Rooms requiring physical verification (`requires-physical-verification`):** `1` (`room-210`)
 - **Rooms under renovation (`under-construction`):** `1` (`floor-4-pharmacy`)
 
 ---
 
-## 2. Implementation Correction Prompt 4 & Cumulative Visual Corrections
+## 2. Mobile-First Interactive 2D Navigation Implementation (Latest Milestone)
 
-1. **Exact Ground Floor `Main Entrance` Between Marketing Office and Ground Floor Pharmacy (`js/data/building-data.js`, `js/3d/floor-generator.js`, `js/3d/building-generator.js`, `js/3d/navigation-graph.js`):**
-   - Positioned `main-entrance` (`Main Entrance`) strictly **between the Marketing Office (`[-16.0, -9.0, -10.0, 27.0]`) and the Ground Floor Pharmacy (`[-6.0, 19.0, 2.0, 27.0]`)** at `bounds: [-10.0, 22.0, -6.0, 27.0]`, `door: [-8.0, 24.5]`.
-   - Split the Ground Floor South exterior wall at `{ cx: -8.0, cz: 27.0, width: 4.0, orient: 'H' }` (`Main Entrance`) and `{ cx: 6.0, cz: 27.0, width: 4.5, orient: 'H' }` (`Exit`), and placed `main-entrance-portal` (canopy, green welcome mat, `Main Entrance` label sprite, and approach walkway) at `(-8.0, 0, 27.0)` while preserving `ground-exit-portal` (`Exit`) at `(6.0, 0, 27.0)`.
-   - Connected `main-entrance` directly to the walkable West corridor node `c-w3 (-8.0, 24.5)` leading past Marketing Office (`c-w2`) to Reception (`c-ne`) and the elevators/staircases.
-2. **Complete Destination Cancellation & Route Clearing (`js/3d/navigation-ui.js`, `js/3d/scene-manager.js`, `js/3d/room-manager.js`, `js/script.js`, `css/style.css`):**
-   - Added `NavigatorController.cancelDestination()` and `SceneManager.clearSelectionAndRoute()`, wired to `#vu3d-btn-cancel-dest` (`✕ Clear Destination` in the selected destination card), `#vu3d-clear-route` (`Cancel Navigation` in the Turn-by-Turn Route header), `#vu3d-bottom-cancel` (`✕ Cancel` in the bottom bar), and `✕ Clear Selection` on highlighted 2D cards (`window.__VU_CLEAR_2D_SELECTION__`).
-   - Cancelling clears `selectedRoom`, `currentRoute`, `activeStepIdx`, walkthrough timer, 3D destination beacon pin, pulsing floor ring, glowing room outline box, room mesh emissive highlight, 3D route tubes/arrows/markers, search inputs/dropdowns, `.in-route` and `.has-pinned-dest` floor pill indicators, and restores `#vu3d-selected-card` to the default browsing state while preserving the active floor, camera view, and theme preference.
-3. **Floor 9 Cafeteria Complete L-Shaped Area & Entrance Doorway Routing (`cafe.png`) (`js/data/building-data.js`, `js/3d/floor-generator.js`, `js/3d/room-manager.js`, `js/3d/navigation-graph.js`, `js/3d/pathfinder.js`, `js/script.js`):**
-   - Modeled the complete L-shaped Cafeteria footprint via `subBounds: [[-16.0, -27.0, -10.0, -9.72], [-16.0, -9.72, 5.88, -1.08]]`, covering the entire green-annotated North-West wing (`[-16, -27, -10, -9.72]`) and main dining hall (`[-16, -9.72, 5.88, -1.08]`) with companion 3D floor meshes and glowing selection outlines while preserving the adjoining open lobby/corridor (`[-10, -23.2, 6, -9.72]`).
-   - Set `cafeteria.door` to the actual SVG glass doorway `[-10.0, -21.53]` (`{ cx: -10.0, cz: -21.528, width: 2.016, orient: 'V' }`) and anchored `cafeteria.pinPos` immediately at the entrance threshold `[-10.35, -21.53]`.
-   - Updated `NavigationGraph` and `IndoorPathfinder` so routes to the Cafeteria walk West from the Floor 9 elevator/stairs along `c-w0 (-8.2, -21.53)` straight to the glass entrance door `(-10.0, -21.53)` and end with `"Enter through the Cafeteria entrance door (Room 901)."` without crossing walls or terminating in the middle of the cafeteria.
-   - Added accent-insensitive search support for `Cafeteria`, `Cafe`, `Café`, and `Canteen` in both 2D and 3D search.
-4. **Standard `Reset View` Camera Composition Matching `h1.png` Across All 12 Floors (`js/3d/camera-controller.js`, `js/3d/navigation-ui.js`):**
-   - Implemented `CameraController.getStandardFloorPose(floorCode)` and `resetFloorView(floorCode)`, dynamically computing the `h1.png` angled isometric overview (`pos = (cx + 35*s, y + 31*s, cz + 44*s)`, `target = (cx, y + 0.5, cz + 0.5)`) from each floor's actual geometry bounds and viewport aspect ratio.
-   - Kept `Map View` (`setMapView(floorCode)` matching `map.png`) and `Reset View` (`resetFloorView(floorCode)` matching `h1.png`) as distinct, independent camera presets that preserve active destination pins, routes, and visible full floor labels (`d2.png`).
+1. **Responsive 2D-Only Mobile Architecture (`js/3d/navigation-ui.js`):**
+   - Implemented `detectMobileExperience()` using responsive media/capability queries (`max-width: 820px`, `max-width: 1024px and pointer: coarse`, and landscape phones `max-height: 500px and max-width: 960px`) with live `resize` and `orientationchange` synchronization.
+   - On mobile viewports, `Three.js` (`three.module.js`) and `scene-manager.js` are **never downloaded or initialized**; `#btn-mode-3d` is hidden, and all navigation triggers (`2D MAP`, homepage CTA, floor page CTA, and room card buttons) lazy-load and open `Mobile2DNavigator` (`js/2d/mobile-navigator.js`).
+   - On desktop viewports (`1280×800`, `1920×1080`, etc.), the existing 2D + 3D toggle and Three.js 3D navigator remain completely intact.
+2. **Interactive 2D SVG Map Engine (`js/2d/svg-map-engine.js`):**
+   - Renders crisp, theme-aware vector floor plans for all 12 levels directly in the canonical normalized coordinate space (`viewBox="-19.5 -30.5 39 62.5"`) from `SVG_GEOMETRY_CACHE` and `ENHANCED_ROOM_DB`.
+   - Supports tap-to-select rooms/facilities, 1-finger drag-to-pan, 2-finger pinch-to-zoom, double-tap zoom/reset, mouse-wheel zoom, and accessible `44×44px` floating `+`, `−`, and `Reset` (`⌖`) buttons with `touch-action: none` scoped strictly to the map stage.
+   - Improves architectural legibility across all 12 levels without altering geometry: clear doorway-cut interior/exterior walls, Ground Floor `▲ IN` (`Main Entrance`) and `▼ EXIT` portals, dual purple `LIFTS` + directional `UP ↑` / `↓ DN` staircase symbols, green `WC` Restrooms, L-shaped Cafeteria, zoom-dependent secondary room labels, and Light/Dark themes.
+3. **Zero-Drift 2D SVG Route Overlay & Mobile Follow Navigation (`js/2d/mobile-navigator.js`, `css/style.css`):**
+   - Reuses `NavigationGraph` and `IndoorPathfinder` directly (zero duplicate routing logic).
+   - Renders glowing corridor paths, animated marching directional chevrons, highlighted active step segments, start markers (`S`), destination doorway rings, teardrop destination pins, and vertical transition badges (`Lift ↑ Floor 9` / `Stairs ↑`) inside the unified `#vu2d-map-world` transform group so routes remain 100% aligned during zoom and pan.
+   - Implements a purpose-built mobile layout: top identity + live search bar (supporting `Restroom`/`Toilet`/`Washroom` and `Cafeteria`/`Cafe`/`Café`/`Canteen` aliases) + compact horizontal 12-floor selector strip (with active, route, and destination pin indicators); full-bleed middle SVG map stage; and collapsible bottom sheet with quick-pick chips, Destination Card, Start Location picker, and **Guided Walkthrough Follow Mode** (`Prev`, `Next`, `All Steps`, progress bar, automatic multi-floor switching, and complete `Cancel` state clearing).
 
 ---
 
@@ -62,23 +61,20 @@ All 11 SVG floor plans in `floors/` were parsed with nested SVG affine transform
 
 ### 3.1 Node Architecture, Audit, Search, Cafeteria, Restroom, Entrance/Exit & Wall-Collision Suite (`node tests/verify-navigator.mjs`)
 - **Result:** `19 passed`, `0 failed` (exit code `0`)
-  - All 12 levels & 11 SVG geometry caches valid (`FLOOR_DEFINITIONS`, `SVG_GEOMETRY_CACHE`).
-  - Complete `ROOM_DB` ↔ `ENHANCED_ROOM_DB` parity (`138` mapped rooms and facilities).
-  - Ground Floor `Main Entrance` verified between Marketing Office (`xMax = -10.0`) and Ground Floor Pharmacy (`xMin = -6.0`) at `[-10.0, 22.0, -6.0, 27.0]`, `door: [-8.0, 24.5]`, and old entrance verified as `Exit` (`[3.5, 22.0, 8.5, 27.0]`, `door: [6.0, 24.5]`).
-  - Floor 9 `Cafeteria` verified with L-shaped `subBounds`, doorway `[-10.0, -21.53]`, pin anchor `[-10.35, -21.53]`, aliases (`Cafeteria`, `Cafe`, `Café`, `Canteen`), and doorway-targeted routes from multiple starting points.
-  - Searching `Restroom`, `Restrooms`, `Toilet`, `Toilets`, `Washroom`, and `Washrooms` verified to return all `8` SVG-verified restroom facilities.
-  - Dual elevators, strictly directional staircases (`Right = UP`, `Left = DOWN`), zero distance suffixes, **0 wall crossings** across all corridor spines and `126` `verified-svg` doorways, and 100% reachability verified.
+  - All 12 levels, 11 SVG geometry caches, `138` mapped rooms/facilities, Ground Floor `Main Entrance` (between Marketing Office and Pharmacy) & `Exit`, Floor 9 L-shaped `Cafeteria` & doorway `(-10.0, -21.53)`, `8` SVG-verified restrooms, dual elevators, directional staircases (`Right = UP`, `Left = DOWN`), zero distance suffixes, **0 wall crossings**, and 100% reachability verified.
 
-### 3.2 Headless Chrome WebGL E2E Suite (`node tests/verify-browser-e2e.mjs`)
-- **Result:** `8 passed`, `0 failed` (exit code `0`) in headless Chromium (`--headless=new --enable-webgl --use-angle=swiftshader`):
-  - Zero console errors, zero uncaught exceptions, zero HTTP 404 errors across desktop (`1280×800`) and mobile (`390×844`) viewports.
-  - Verified live 3D `main-entrance-portal` at `(-8, 0, 27)` (between Marketing Office and Ground Floor Pharmacy) and `ground-exit-portal` at `(6, 0, 27)`.
-  - Verified Floor 9 `Cafeteria` search (`Cafeteria`, `Cafe`, `Café`, `Canteen`), 2 companion L-shaped floor meshes, beacon pin anchored at `(-10.35, -21.53)`, route arrows leading to `(-10.0, -21.53)`, and `h1.png` `Reset View` camera composition (`camX = 35, camY = 31, camZ = 44`).
-  - Verified complete destination cancellation (`#vu3d-btn-cancel-dest`) clears `selectedRoom`, `currentRoute`, 3D pin, route arrows, and directions panels while preserving `activeFloor` and allowing immediate selection of a new destination without page reload.
+### 3.2 Expanded Multi-Viewport Headless Chrome E2E Suite (`node tests/verify-browser-e2e.mjs`)
+- **Result:** `9 passed`, `0 failed` (exit code `0`) in headless Chromium:
+  - **Desktop (`1280×800` & `1920×1080`):** 2D/3D toggle, WebGL 3D building (`12` floors, `138` rooms), view modes (`Isolate Floor`, `Exploded`, `Full Building`, `Map View`, `Reset View`), `Cutaway` & `Vertical Travel` removal, Cafeteria L-bounds/doorway pin, destination cancellation, Dark Mode contrast, and WebGL-disabled fallback all passed with zero regressions.
+  - **Mobile (`360×800`, `390×844`, `430×932`, `844×390` landscape, `768×1024`):**
+    - Verified **0 requests** to `three.module.js` / `scene-manager.js` and `sceneManager === null` on mobile.
+    - Verified zero horizontal overflow (`scrollWidth <= innerWidth + 1`) across all portrait, landscape, and tablet viewports.
+    - Verified interactive SVG room rendering, zoom/reset controls, live search & aliases (`Restroom`, `Toilet`, `Washroom`, `Cafeteria`, `Cafe`, `Café`, `Canteen`), SVG route overlay & directional arrows, multi-floor Follow Mode (`Ground Floor` → `Floor 9` automatic floor switch, `Next`/`Prev` stepping, `Cafeteria entrance door` instruction), Dark/Light theme switching, and complete cancellation cleanup.
+    - Visually inspected captured screenshots (`verify_mobile_2d_cafeteria_light.png`, `verify_mobile_2d_follow_mode.png`, `verify_mobile_2d_dark_mode.png`, `verify_mobile_360x800.png`, `verify_mobile_landscape_844x390.png`).
 
 ---
 
 ## 4. Known Limitations & Next Steps
 
 1. **Physical Campus Walkthrough Recommended:** Confirm physical doors and signage for `room-210` (`requires-physical-verification`), the `10` estimated rooms lacking room-number labels in source SVGs, and on-site Floor 4 once renovation finishes and a Floor 4 SVG is authored.
-2. **Deployment:** Branch `main` and `feat/3d-indoor-navigator` synchronized and pushed to `origin` (`https://github.com/jeiso-n/victoria-university-navigator.git`) for GitHub Pages deployment.
+2. **Deployment:** Branch `main` and `feat/3d-indoor-navigator` synchronized and pushed to `origin` (`https://github.com/jeiso-n/victoria-university-navigator.git`) and verified on GitHub Pages (`https://jeiso-n.github.io/victoria-university-navigator/`).

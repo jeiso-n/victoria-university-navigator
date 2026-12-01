@@ -44,12 +44,24 @@ function writeSavedState(patch) {
   } catch (_) { }
 }
 
+function detectMobileExperience() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  const narrowViewport = window.matchMedia('(max-width: 820px)').matches;
+  const coarseTablet = window.matchMedia('(max-width: 1024px) and (pointer: coarse)').matches;
+  const landscapePhone = window.matchMedia('(max-height: 500px) and (max-width: 960px)').matches;
+  return narrowViewport || coarseTablet || landscapePhone;
+}
+
 class NavigatorController {
   constructor() {
     this.basePath = detectBasePath();
+    this.isMobileMode = detectMobileExperience();
     this.is3DActive = false;
+    this.isMobile2DOpen = false;
     this.sceneManager = null;
     this.initPromise = null;
+    this.mobileNavigator = null;
+    this.mobileInitPromise = null;
 
     this.activeFloor = detectInitialFloorFromPage() || 'G';
     this.viewMode = 'building';
@@ -66,7 +78,50 @@ class NavigatorController {
     this.applyTheme(this.theme);
     this.mountToggle();
     this.enhance2DPages();
+    this.syncResponsiveModeUI();
+    this.bindResponsiveEvents();
     this.restoreFromUrlOrState();
+  }
+
+  bindResponsiveEvents() {
+    const onViewportChange = () => {
+      const nextMobile = detectMobileExperience();
+      if (nextMobile !== this.isMobileMode) {
+        this.isMobileMode = nextMobile;
+        this.syncResponsiveModeUI();
+      }
+      if (this.sceneManager && this.is3DActive) {
+        this.sceneManager.handleResize();
+      }
+    };
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', onViewportChange);
+  }
+
+  syncResponsiveModeUI() {
+    document.documentElement.classList.toggle('vu-mobile-device', this.isMobileMode);
+    const b3 = document.getElementById('btn-mode-3d');
+    const b2 = document.getElementById('btn-mode-2d');
+    if (b3) {
+      b3.hidden = this.isMobileMode;
+      b3.style.display = this.isMobileMode ? 'none' : '';
+    }
+    if (b2) {
+      b2.textContent = this.isMobileMode ? '2D MAP' : '2D MAP';
+      b2.setAttribute('title', this.isMobileMode ? 'Open Interactive 2D Campus Map' : '2D Map View');
+    }
+    document.querySelectorAll('.card-3d-link').forEach(btn => {
+      btn.innerHTML = this.isMobileMode ? '<span>🧭</span> Navigate on Map' : '<span>🧭</span> Navigate in 3D';
+    });
+    document.querySelectorAll('.floor-3d-cta').forEach(btn => {
+      btn.textContent = this.isMobileMode ? 'Interactive Map' : 'Explore in 3D';
+    });
+    const homeCta = document.getElementById('home-launch-3d');
+    if (homeCta) {
+      homeCta.innerHTML = this.isMobileMode
+        ? '<span>🗺️</span> Open Interactive 2D Campus Map'
+        : '<span>🏢</span> Launch Interactive 3D Building &amp; Indoor Navigation';
+    }
   }
 
   readSavedTheme() {
@@ -99,6 +154,9 @@ class NavigatorController {
     if (this.sceneManager) {
       this.sceneManager.setTheme(isDark);
     }
+    if (this.mobileNavigator) {
+      this.mobileNavigator.setTheme(isDark);
+    }
   }
 
   toggleTheme() {
@@ -127,7 +185,13 @@ class NavigatorController {
         headerInner.appendChild(toggle);
       }
 
-      toggle.querySelector('#btn-mode-2d').addEventListener('click', () => this.switchTo2D());
+      toggle.querySelector('#btn-mode-2d').addEventListener('click', () => {
+        if (this.isMobileMode) {
+          this.openMobile2D({ floor: detectInitialFloorFromPage() || this.activeFloor || 'G' });
+        } else {
+          this.switchTo2D();
+        }
+      });
       toggle.querySelector('#btn-mode-3d').addEventListener('click', () => this.switchTo3D());
     }
 
@@ -215,14 +279,58 @@ class NavigatorController {
     }
   }
 
+  async openMobile2D(options = {}) {
+    if (!this.mobileNavigator) {
+      if (!this.mobileInitPromise) {
+        this.mobileInitPromise = import('../2d/mobile-navigator.js').then(({ Mobile2DNavigator }) => {
+          this.mobileNavigator = new Mobile2DNavigator({
+            basePath: this.basePath,
+            isDark: this.theme === 'dark',
+            initialFloor: detectInitialFloorFromPage() || this.activeFloor || 'G',
+            onThemeToggle: () => this.toggleTheme(),
+            onClose: () => {
+              this.isMobile2DOpen = false;
+              if (this.mobileNavigator && this.mobileNavigator.selectedRoom) {
+                this.selectedRoom = this.mobileNavigator.selectedRoom;
+                this.activeFloor = this.mobileNavigator.activeFloor;
+              }
+            },
+          });
+          return this.mobileNavigator;
+        });
+      }
+      await this.mobileInitPromise;
+    }
+    this.isMobile2DOpen = true;
+    this.mobileNavigator.setTheme(this.theme === 'dark');
+    this.mobileNavigator.open({
+      floor: options.floor || detectInitialFloorFromPage() || this.activeFloor || 'G',
+      room: options.room || null,
+      enterFollow: Boolean(options.enterFollow),
+    });
+    return this.mobileNavigator;
+  }
+
   openIn3DWithRoom(room) {
     this.selectedRoom = room;
     this.activeFloor = room.floor;
     writeSavedState({ selectedRoomId: room.id, activeFloor: room.floor });
-    this.switchTo3D();
+    if (this.isMobileMode) {
+      return this.openMobile2D({ floor: room.floor, room, enterFollow: false });
+    }
+    return this.switchTo3D();
   }
 
   async switchTo3D() {
+    // Mobile-first 2D-only architecture: never load or initialize Three.js on mobile viewports
+    if (this.isMobileMode || detectMobileExperience()) {
+      this.isMobileMode = true;
+      this.syncResponsiveModeUI();
+      return this.openMobile2D({
+        floor: detectInitialFloorFromPage() || this.activeFloor || 'G',
+        room: this.selectedRoom || null,
+      });
+    }
     if (this.is3DActive) return;
     this.is3DActive = true;
     this.updateToggleButtons();

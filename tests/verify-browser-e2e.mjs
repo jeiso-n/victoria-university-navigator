@@ -848,7 +848,21 @@ async function run() {
       assertNoBrowserErrors('Section 8 full verification');
     });
 
-    // 2. Mobile (390x844) on directions.html & floors/floor-3.html
+    // Track requested URLs so we can assert Three.js is NEVER downloaded on mobile
+    const requestedUrls = [];
+    cdp.on('Network.requestWillBeSent', (params) => {
+      if (params.request?.url) requestedUrls.push(params.request.url);
+    });
+
+    // 2. Mobile-First Interactive 2D Navigator Verification (390x844, 360x800, 430x932, 844x390 landscape, 768x1024)
+    const scratchDirMobile = 'C:\\Users\\jeis\\.gemini\\antigravity\\brain\\edef16da-96f0-48d9-b90a-a379bec4162a\\scratch';
+    fs.mkdirSync(scratchDirMobile, { recursive: true });
+    const snapMobile = async (filename) => {
+      await new Promise(r => setTimeout(r, 350));
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(scratchDirMobile, filename), Buffer.from(data, 'base64'));
+    };
+
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
@@ -856,40 +870,200 @@ async function run() {
       mobile: true,
     });
 
-    await test('Mobile directions.html: Navigate in 3D button opens Room 305 and mobile panel toggle works', async () => {
+    await test('Mobile (390x844) uses Interactive 2D SVG Navigator exclusively (zero Three.js loaded), supports search, zoom/pan, route overlay, Follow Mode & cancellation', async () => {
       resetErrors();
+      requestedUrls.length = 0;
+      await cdp.navigate(`${baseUrl}/index.html`);
+      await cdp.waitFor("document.getElementById('home-launch-3d') && window.__VU_NAVIGATOR__");
+
+      // Open Interactive 2D Map from homepage CTA
+      await cdp.eval("document.getElementById('home-launch-3d').click()");
+      await cdp.waitFor("document.getElementById('vu-mobile-2d-overlay')?.classList.contains('open')", 10000, 'Mobile 2D overlay open');
+      await cdp.waitFor("document.querySelector('#vu2d-map-world .vu2d-room')", 10000, 'Interactive SVG rooms rendered');
+
+      // Assert Three.js was NEVER requested or initialized on mobile
+      const threeRequested = requestedUrls.filter(u => u.includes('three.module.js') || u.includes('scene-manager.js'));
+      assert.equal(threeRequested.length, 0, `Mobile must NOT load Three.js assets, got: ${threeRequested.join(', ')}`);
+      assert.equal(await cdp.eval("window.__VU_NAVIGATOR__.sceneManager"), null);
+      assert.equal(await cdp.eval("window.__VU_NAVIGATOR__.isMobileMode"), true);
+      assert.equal(await cdp.eval("document.getElementById('btn-mode-3d')?.hidden"), true);
+
+      // Verify zero horizontal overflow
+      const overflow390 = await cdp.eval("document.documentElement.scrollWidth <= window.innerWidth + 1");
+      assert.equal(overflow390, true, 'Unexpected horizontal overflow on 390x844 mobile');
+
+      // Verify zoom & reset controls keep route/world inside the single SVG transform group
+      await cdp.eval("document.getElementById('vu2d-zoom-in').click()");
+      const scaleAfterZoomIn = await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.mapEngine.scale");
+      assert.ok(scaleAfterZoomIn > 1.2, `Expected scale > 1.2 after zoom in, got ${scaleAfterZoomIn}`);
+      await cdp.eval("document.getElementById('vu2d-zoom-reset').click()");
+      const scaleAfterReset = await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.mapEngine.scale");
+      assert.equal(scaleAfterReset, 1);
+
+      // Verify mobile search for Restroom / Toilet / Washroom & Cafeteria / Cafe / Café / Canteen aliases
+      const mobileSearchAudit = await cdp.eval(`(() => {
+        const input = document.getElementById('vu2d-search-input');
+        const res = {};
+        for (const q of ['Restroom', 'Toilet', 'Washroom', 'Cafeteria', 'Cafe', 'Café', 'Canteen']) {
+          input.value = q;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          res[q] = [...document.querySelectorAll('#vu2d-search-results .vu2d-search-item')].map(b => b.dataset.roomId);
+        }
+        return res;
+      })()`);
+      assert.ok(mobileSearchAudit.Restroom.length >= 8 && mobileSearchAudit.Toilet.length >= 8 && mobileSearchAudit.Washroom.length >= 8);
+      assert.ok(mobileSearchAudit.Cafeteria.includes('cafeteria') && mobileSearchAudit.Cafe.includes('cafeteria') && mobileSearchAudit['Café'].includes('cafeteria') && mobileSearchAudit.Canteen.includes('cafeteria'));
+
+      // Select Cafeteria from search results -> switches to Floor 9, highlights room & doorway pin, draws route
+      await cdp.eval("document.querySelector('#vu2d-search-results .vu2d-search-item[data-room-id=\"cafeteria\"]').click()");
+      const cafeSelected = await cdp.eval(`(() => {
+        const m = window.__VU_NAVIGATOR__.mobileNavigator;
+        return {
+          floor: m.activeFloor,
+          selectedId: m.selectedRoom?.id,
+          hasPin: Boolean(document.querySelector('.vu2d-dest-pin')),
+          hasRouteLines: document.querySelectorAll('.vu2d-route-line').length > 0,
+          hasArrows: document.querySelectorAll('.vu2d-route-arrow').length > 0,
+          destTitle: document.getElementById('vu2d-dest-name')?.textContent.trim(),
+        };
+      })()`);
+      assert.equal(cafeSelected.floor, '9');
+      assert.equal(cafeSelected.selectedId, 'cafeteria');
+      assert.equal(cafeSelected.hasPin, true);
+      assert.equal(cafeSelected.hasRouteLines, true);
+      assert.equal(cafeSelected.hasArrows, true);
+      assert.equal(cafeSelected.destTitle, 'Cafeteria');
+      await snapMobile('verify_mobile_2d_cafeteria_light.png');
+
+      // Enter Follow Navigation Mode & step across floors (Ground Floor -> Floor 9)
+      await cdp.eval("document.getElementById('vu2d-btn-follow').click()");
+      const followStart = await cdp.eval(`(() => {
+        const m = window.__VU_NAVIGATOR__.mobileNavigator;
+        return {
+          followMode: m.followMode,
+          floor: m.activeFloor,
+          stepCount: m.currentRoute?.steps?.length || 0,
+          counter: document.getElementById('vu2d-follow-counter')?.textContent.trim(),
+          instr: document.getElementById('vu2d-follow-instruction')?.textContent.trim(),
+        };
+      })()`);
+      assert.equal(followStart.followMode, true);
+      assert.equal(followStart.floor, 'G');
+      assert.ok(followStart.stepCount >= 5);
+      assert.ok(followStart.counter.startsWith('Step 1 of'));
+      await snapMobile('verify_mobile_2d_follow_mode.png');
+
+      // Advance steps all the way to the final step on Floor 9 and verify automatic floor switch + doorway instruction
+      for (let i = 0; i < followStart.stepCount - 1; i++) {
+        await cdp.eval("document.getElementById('vu2d-follow-next').click()");
+      }
+      const followEnd = await cdp.eval(`(() => ({
+        floor: window.__VU_NAVIGATOR__.mobileNavigator.activeFloor,
+        instr: document.getElementById('vu2d-follow-instruction')?.textContent.trim(),
+        hasActiveFocusDot: Boolean(document.querySelector('.vu2d-step-focus-dot')),
+      }))()`);
+      assert.equal(followEnd.floor, '9');
+      assert.ok(followEnd.instr.includes('Cafeteria entrance door'), `Unexpected final instruction: ${followEnd.instr}`);
+      assert.equal(followEnd.hasActiveFocusDot, true);
+
+      // Step backward with Prev button
+      await cdp.eval("document.getElementById('vu2d-follow-prev').click()");
+      const afterPrevIdx = await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.activeStepIdx");
+      assert.equal(afterPrevIdx, followStart.stepCount - 2);
+
+      // Test Dark Mode inside Mobile 2D Navigator
+      await cdp.eval("document.getElementById('vu2d-theme-toggle').click()");
+      assert.equal(await cdp.eval("document.documentElement.getAttribute('data-theme')"), 'dark');
+      await snapMobile('verify_mobile_2d_dark_mode.png');
+      await cdp.eval("document.getElementById('vu2d-theme-toggle').click()");
+      assert.equal(await cdp.eval("document.documentElement.getAttribute('data-theme')"), 'light');
+
+      // Cancel Navigation and verify complete state cleanup
+      await cdp.eval("document.getElementById('vu2d-follow-cancel').click()");
+      const afterCancel = await cdp.eval(`(() => {
+        const m = window.__VU_NAVIGATOR__.mobileNavigator;
+        return {
+          selected: m.selectedRoom,
+          route: m.currentRoute,
+          followMode: m.followMode,
+          pins: document.querySelectorAll('.vu2d-dest-pin').length,
+          lines: document.querySelectorAll('.vu2d-route-line').length,
+          idleVisible: !document.getElementById('vu2d-sheet-idle').hidden,
+        };
+      })()`);
+      assert.equal(afterCancel.selected, null);
+      assert.equal(afterCancel.route, null);
+      assert.equal(afterCancel.followMode, false);
+      assert.equal(afterCancel.pins, 0);
+      assert.equal(afterCancel.lines, 0);
+      assert.equal(afterCancel.idleVisible, true);
+      assertNoBrowserErrors('Mobile 390x844 Interactive 2D Navigator');
+    });
+
+    await test('Mobile directions.html & floors/floor-3.html open Interactive 2D Navigator (not 3D) on Room 305 and Floor 3', async () => {
+      resetErrors();
+      requestedUrls.length = 0;
       await cdp.navigate(`${baseUrl}/directions.html`);
       await cdp.waitFor("document.querySelector('#room-305 .card-3d-link')");
       await cdp.eval("document.querySelector('#room-305 .card-3d-link').click()");
-      await cdp.waitFor("document.getElementById('vu-3d-overlay')?.classList.contains('open')");
-      await cdp.waitFor("window.__VU_NAVIGATOR__?.sceneManager?.building?.floors?.size === 12", 15000);
+      await cdp.waitFor("document.getElementById('vu-mobile-2d-overlay')?.classList.contains('open')", 10000);
+      assert.equal(await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.selectedRoom?.id"), 'room-305');
+      assert.equal(await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.activeFloor"), '3');
+      assert.equal(await cdp.eval("window.__VU_NAVIGATOR__.sceneManager"), null);
 
-      const sel = await cdp.eval("window.__VU_NAVIGATOR__.selectedRoom?.id");
-      assert.equal(sel, 'room-305');
-
-      const mobileStateBefore = await cdp.eval("document.getElementById('vu3d-left-panel').classList.contains('mobile-open')");
-      await cdp.eval("document.getElementById('vu3d-mobile-panel-toggle').click()");
-      const mobileStateAfter = await cdp.eval("document.getElementById('vu3d-left-panel').classList.contains('mobile-open')");
-      assert.equal(mobileStateAfter, !mobileStateBefore);
-      assertNoBrowserErrors('Mobile directions.html');
-    });
-
-    await test('Mobile floors/floor-3.html: Explore in 3D button opens isolated Floor 3', async () => {
-      resetErrors();
       await cdp.navigate(`${baseUrl}/floors/floor-3.html`);
-      await cdp.waitFor("document.querySelector('.floor-3d-cta')", 10000, '.floor-3d-cta on floor-3.html');
+      await cdp.waitFor("document.querySelector('.floor-3d-cta')", 10000);
       await cdp.eval("document.querySelector('.floor-3d-cta').click()");
-      await cdp.waitFor("document.getElementById('vu-3d-overlay')?.classList.contains('open')");
-      await cdp.waitFor("window.__VU_NAVIGATOR__?.sceneManager?.building?.floors?.size === 12", 15000);
-
-      const state = await cdp.eval("({ floor: window.__VU_NAVIGATOR__.activeFloor, mode: window.__VU_NAVIGATOR__.viewMode })");
-      assert.equal(state.floor, '3');
-      assert.equal(state.mode, 'isolated');
-      assertNoBrowserErrors('Mobile floor-3.html');
+      await cdp.waitFor("document.getElementById('vu-mobile-2d-overlay')?.classList.contains('open')", 10000);
+      assert.equal(await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.activeFloor"), '3');
+      assert.equal(requestedUrls.filter(u => u.includes('three.module.js')).length, 0);
+      assertNoBrowserErrors('Mobile directions.html & floor-3.html');
     });
 
-    // 3. Graceful WebGL Fallback Test
-    await test('WebGL-disabled browser displays .vu3d-webgl-fallback cleanly with zero uncaught exceptions', async () => {
+    await test('Responsive viewport matrix (360x800, 430x932, 844x390 landscape, 768x1024, 1920x1080) renders cleanly with zero overflow', async () => {
+      resetErrors();
+      const matrix = [
+        { width: 360, height: 800, mobile: true, expectMobile: true, snapName: 'verify_mobile_360x800.png' },
+        { width: 430, height: 932, mobile: true, expectMobile: true, snapName: null },
+        { width: 844, height: 390, mobile: true, expectMobile: true, snapName: 'verify_mobile_landscape_844x390.png' },
+        { width: 768, height: 1024, mobile: true, expectMobile: true, snapName: null },
+        { width: 1920, height: 1080, mobile: false, expectMobile: false, snapName: null },
+      ];
+      for (const vp of matrix) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: vp.width,
+          height: vp.height,
+          deviceScaleFactor: vp.mobile ? 2 : 1,
+          mobile: vp.mobile,
+        });
+        await cdp.navigate(`${baseUrl}/index.html`);
+        await cdp.waitFor("window.__VU_NAVIGATOR__ && document.getElementById('home-launch-3d')");
+        const check = await cdp.eval(`(() => ({
+          isMobileMode: window.__VU_NAVIGATOR__.isMobileMode,
+          noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+          btn3dHidden: Boolean(document.getElementById('btn-mode-3d')?.hidden),
+        }))()`);
+        assert.equal(check.isMobileMode, vp.expectMobile, `Viewport ${vp.width}x${vp.height} mobile detection mismatch`);
+        assert.equal(check.noOverflow, true, `Horizontal overflow detected at ${vp.width}x${vp.height}`);
+        assert.equal(check.btn3dHidden, vp.expectMobile);
+
+        if (vp.expectMobile && vp.snapName) {
+          await cdp.eval("document.getElementById('home-launch-3d').click()");
+          await cdp.waitFor("document.getElementById('vu-mobile-2d-overlay')?.classList.contains('open')");
+          await snapMobile(vp.snapName);
+        }
+      }
+      assertNoBrowserErrors('Multi-viewport matrix');
+    });
+
+    // 3. Graceful WebGL Fallback Test on Desktop (1280x800)
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1280,
+      height: 800,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await test('Desktop WebGL-disabled browser displays .vu3d-webgl-fallback cleanly with zero uncaught exceptions', async () => {
       resetErrors();
       const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
         source: `
