@@ -85,12 +85,12 @@ const sharedMaterials = {
 };
 
 export function applyFloorTheme(isDark) {
-  sharedMaterials.slabTop.color.setHex(isDark ? 0x162238 : 0xf1f5f9);
-  sharedMaterials.slabEdge.color.setHex(isDark ? 0x263859 : 0xcbd5e1);
-  sharedMaterials.interiorWall.color.setHex(isDark ? 0x293954 : 0xe2e8f0);
+  sharedMaterials.slabTop.color.setHex(isDark ? 0x161b22 : 0xf1f5f9);
+  sharedMaterials.slabEdge.color.setHex(isDark ? 0x283241 : 0xcbd5e1);
+  sharedMaterials.interiorWall.color.setHex(isDark ? 0x263140 : 0xe2e8f0);
   sharedMaterials.exteriorGlass.color.setHex(isDark ? 0x38bdf8 : 0xbae6fd);
   sharedMaterials.exteriorGlass.opacity = isDark ? 0.16 : 0.22;
-  sharedMaterials.mullion.color.setHex(isDark ? 0x0f172a : 0x1e293b);
+  sharedMaterials.mullion.color.setHex(isDark ? 0x0d1117 : 0x1e293b);
   sharedMaterials.doorFrame.color.setHex(isDark ? 0x60a5fa : 0x1b365d);
   sharedMaterials.doorPanel.color.setHex(isDark ? 0x38bdf8 : 0x00a0df);
   sharedMaterials.stairStep.color.setHex(isDark ? 0x64748b : 0x94a3b8);

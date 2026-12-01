@@ -57,7 +57,7 @@ export class SceneManager {
     const height = this.container.clientHeight || window.innerHeight - 64;
 
     this.scene = new THREE.Scene();
-    const bgHex = this.isDark ? 0x0b1325 : 0xeef4fa;
+    const bgHex = this.isDark ? 0x0d1117 : 0xeef4fa;
     this.scene.background = new THREE.Color(bgHex);
     this.scene.fog = new THREE.Fog(bgHex, 110, 230);
 
@@ -163,7 +163,7 @@ export class SceneManager {
 
   setTheme(isDark) {
     this.isDark = Boolean(isDark);
-    const bgHex = this.isDark ? 0x0b1325 : 0xeef4fa;
+    const bgHex = this.isDark ? 0x0d1117 : 0xeef4fa;
     if (this.scene) {
       this.scene.background = new THREE.Color(bgHex);
       if (this.scene.fog) this.scene.fog.color.setHex(bgHex);

@@ -154,13 +154,10 @@ const ROOM_DB = [
 ];
 
 // ─── SEARCH ENGINE ────────────────────────────────────────────────
-function initSearch() {
-  const input   = document.getElementById('globalSearch');
-  const results = document.getElementById('searchResults');
+function bindSearchWidget(input, results, clearBtn = null) {
   if (!input || !results) return;
 
   let highlighted = -1;
-  let filtered    = [];
 
   function floorLabel(r) {
     if (r.floor === 'B2') return 'Basement 2';
@@ -170,7 +167,6 @@ function initSearch() {
   }
 
   function render(items) {
-    filtered = items;
     highlighted = -1;
     if (!items.length) {
       results.innerHTML = '<div class="search-no-results">No rooms found. Try a room number or name.</div>';
@@ -187,11 +183,11 @@ function initSearch() {
       }
       const flName = floorLabel(r);
       return `
-      <a class="search-result-item" href="${href}" data-idx="${i}">
+      <a class="search-result-item" href="${href}" data-idx="${i}" data-room-id="${r.id}">
         <span class="search-result-floor ${r.floorClass || ''}">${flName}</span>
         <div class="search-result-info">
           <div class="search-result-name">${r.name}</div>
-          <div class="search-result-desc">Room ${r.room} · ${flName}</div>
+          <div class="search-result-desc">${r.room && r.room !== '—' ? `Room ${r.room} · ` : ''}${flName}</div>
         </div>
         <span class="search-result-go">Go →</span>
       </a>`;
@@ -205,6 +201,7 @@ function initSearch() {
 
   input.addEventListener('input', () => {
     const q = input.value.trim().toLowerCase();
+    if (clearBtn) clearBtn.hidden = !q;
     if (!q) { results.classList.remove('open'); return; }
     const qNorm = normText(q);
     const matches = ROOM_DB.filter(r =>
@@ -217,6 +214,15 @@ function initSearch() {
     );
     render(matches);
   });
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      input.value = '';
+      clearBtn.hidden = true;
+      results.classList.remove('open');
+      input.focus();
+    });
+  }
 
   // Keyboard navigation
   input.addEventListener('keydown', (e) => {
@@ -242,15 +248,37 @@ function initSearch() {
 
   // Close when clicking outside or clicking an item
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.search-wrapper, .header-search-wrapper')) {
+    if (!e.target.closest('.search-wrapper, .header-search-wrapper, .home-mobile-search')) {
       results.classList.remove('open');
     }
   });
   results.addEventListener('click', (e) => {
-    if (e.target.closest('.search-result-item')) {
-      results.classList.remove('open');
+    const item = e.target.closest('.search-result-item');
+    if (!item) return;
+    results.classList.remove('open');
+    // On mobile homepage search, open directly inside Interactive 2D Navigator for instant wayfinding
+    if (
+      input.id === 'homeMobileSearch' &&
+      window.__VU_NAVIGATOR__ &&
+      window.__VU_NAVIGATOR__.isMobileMode &&
+      typeof window.__VU_NAVIGATOR__.openRoomById === 'function'
+    ) {
+      e.preventDefault();
+      window.__VU_NAVIGATOR__.openRoomById(item.dataset.roomId);
     }
   });
+}
+
+function initSearch() {
+  bindSearchWidget(
+    document.getElementById('globalSearch'),
+    document.getElementById('searchResults')
+  );
+  bindSearchWidget(
+    document.getElementById('homeMobileSearch'),
+    document.getElementById('homeMobileSearchResults'),
+    document.getElementById('homeMobileSearchClear')
+  );
 }
 
 // ─── MAP / LIST TOGGLE ────────────────────────────────────────────

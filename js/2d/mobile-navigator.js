@@ -129,6 +129,9 @@ export class Mobile2DNavigator {
             <button type="button" class="vu2d-qchip" data-quick="Library">Library</button>
             <button type="button" class="vu2d-qchip" data-quick="Reception">Reception</button>
           </div>
+          <div class="vu2d-sheet-credit">
+            Designed &amp; Developed by <a href="https://jeiso-n.github.io/joel-muganzi-portfolio/" target="_blank" rel="noopener noreferrer">Joel Muganzi Jeison</a>
+          </div>
         </div>
 
         <div class="vu2d-sheet-dest" id="vu2d-sheet-dest" hidden>

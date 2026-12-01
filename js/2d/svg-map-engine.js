@@ -29,17 +29,17 @@ const MIN_SCALE = 0.85;
 const MAX_SCALE = 4.6;
 
 const CATEGORY_STYLE = {
-  office:   { light: '#dbeafe', lightStroke: '#1b365d', dark: '#1e3a5f', darkStroke: '#60a5fa' },
-  lab:      { light: '#d1fae5', lightStroke: '#059669', dark: '#114232', darkStroke: '#34d399' },
-  study:    { light: '#fef3c7', lightStroke: '#d97706', dark: '#452c0d', darkStroke: '#fbbf24' },
-  meeting:  { light: '#e0f2fe', lightStroke: '#0284c7', dark: '#0f3454', darkStroke: '#38bdf8' },
-  medical:  { light: '#fee2e2', lightStroke: '#dc2626', dark: '#4c1620', darkStroke: '#f87171' },
-  social:   { light: '#cffafe', lightStroke: '#0891b2', dark: '#123d4a', darkStroke: '#22d3ee' },
-  studio:   { light: '#ede9fe', lightStroke: '#7c3aed', dark: '#2e1d57', darkStroke: '#a78bfa' },
-  utility:  { light: '#e2e8f0', lightStroke: '#64748b', dark: '#253247', darkStroke: '#94a3b8' },
-  facility: { light: '#ccfbf1', lightStroke: '#0d9488', dark: '#113e3b', darkStroke: '#2dd4bf' },
-  restroom: { light: '#bbf7d0', lightStroke: '#15803d', dark: '#14452b', darkStroke: '#4ade80' },
-  exit:     { light: '#ffe4e6', lightStroke: '#e11d48', dark: '#4c1324', darkStroke: '#fb7185' },
+  office:   { light: '#dbeafe', lightStroke: '#1b365d', dark: '#1a2d47', darkStroke: '#60a5fa' },
+  lab:      { light: '#d1fae5', lightStroke: '#059669', dark: '#14382c', darkStroke: '#34d399' },
+  study:    { light: '#fef3c7', lightStroke: '#d97706', dark: '#3b2812', darkStroke: '#fbbf24' },
+  meeting:  { light: '#e0f2fe', lightStroke: '#0284c7', dark: '#13314a', darkStroke: '#38bdf8' },
+  medical:  { light: '#fee2e2', lightStroke: '#dc2626', dark: '#421922', darkStroke: '#f87171' },
+  social:   { light: '#cffafe', lightStroke: '#0891b2', dark: '#153642', darkStroke: '#22d3ee' },
+  studio:   { light: '#ede9fe', lightStroke: '#7c3aed', dark: '#2a1e4d', darkStroke: '#a78bfa' },
+  utility:  { light: '#e2e8f0', lightStroke: '#64748b', dark: '#232c3a', darkStroke: '#94a3b8' },
+  facility: { light: '#ccfbf1', lightStroke: '#0d9488', dark: '#143736', darkStroke: '#2dd4bf' },
+  restroom: { light: '#bbf7d0', lightStroke: '#15803d', dark: '#173d28', darkStroke: '#4ade80' },
+  exit:     { light: '#ffe4e6', lightStroke: '#e11d48', dark: '#441726', darkStroke: '#fb7185' },
 };
 
 function el(tag, attrs = {}, textContent = null) {
@@ -332,6 +332,12 @@ export class InteractiveSvgMapEngine {
       });
 
       const boxes = Array.isArray(rm.subBounds) && rm.subBounds.length ? rm.subBounds : [rm.bounds];
+      const fillCol = isSelected
+        ? (dark ? '#3d2415' : '#ffedd5')
+        : (dark ? palette.dark : palette.light);
+      const strokeCol = isSelected
+        ? (dark ? '#fb923c' : '#ff671f')
+        : (dark ? palette.darkStroke : palette.lightStroke);
       for (const [rx1, rz1, rx2, rz2] of boxes) {
         const w = Math.max(1.0, rx2 - rx1 - 0.16);
         const h = Math.max(1.0, rz2 - rz1 - 0.16);
@@ -342,9 +348,9 @@ export class InteractiveSvgMapEngine {
             width: w,
             height: h,
             rx: 0.35,
-            fill: dark ? palette.dark : palette.light,
-            stroke: isSelected ? '#ff671f' : (dark ? palette.darkStroke : palette.lightStroke),
-            'stroke-width': isSelected ? 0.55 : 0.22,
+            fill: fillCol,
+            stroke: strokeCol,
+            'stroke-width': isSelected ? 0.52 : 0.22,
             class: 'vu2d-room-shape',
           })
         );
@@ -388,18 +394,20 @@ export class InteractiveSvgMapEngine {
             : '';
 
       const lblGroup = el('g', {
-        class: `vu2d-room-label${bw < 5.2 || bh < 4.8 ? ' is-compact' : ''}`,
+        class: `vu2d-room-label${bw < 5.6 || bh < 4.8 ? ' is-compact' : ''}`,
         'data-room-id': rm.id,
         'pointer-events': 'none',
       });
 
-      const primaryFont = bw < 4.5 ? 1.05 : 1.25;
+      const usableW = Math.max(2.4, bw - 0.9);
+      const primaryFit = usableW / Math.max(primaryText.length * 0.62, 1);
+      const primaryFont = Number(Math.min(bw < 4.8 ? 1.0 : 1.18, Math.max(0.68, primaryFit)).toFixed(2));
       lblGroup.appendChild(
         el(
           'text',
           {
             x: cx,
-            y: secondaryText ? cz - 0.35 : cz + 0.35,
+            y: secondaryText ? cz - 0.28 : cz + primaryFont * 0.34,
             'text-anchor': 'middle',
             'font-size': primaryFont,
             class: `vu2d-lbl-title${isEntrance ? ' is-entrance' : ''}${isExit ? ' is-exit' : ''}${isRestroom ? ' is-restroom' : ''}`,
@@ -409,15 +417,18 @@ export class InteractiveSvgMapEngine {
       );
 
       if (secondaryText) {
-        const clipped = secondaryText.length > 18 ? `${secondaryText.slice(0, 17)}…` : secondaryText;
+        const maxChars = Math.max(10, Math.min(18, Math.floor(usableW / 0.44)));
+        const clipped = secondaryText.length > maxChars ? `${secondaryText.slice(0, maxChars - 1)}…` : secondaryText;
+        const secFit = usableW / Math.max(clipped.length * 0.54, 1);
+        const secFont = Number(Math.min(0.76, Math.max(0.55, secFit)).toFixed(2));
         lblGroup.appendChild(
           el(
             'text',
             {
               x: cx,
-              y: cz + 1.05,
+              y: cz + secFont + 0.26,
               'text-anchor': 'middle',
-              'font-size': 0.82,
+              'font-size': secFont,
               class: 'vu2d-lbl-sub',
             },
             clipped

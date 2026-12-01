@@ -69,73 +69,144 @@
       <a href="facilities.html">Facilities</a>
       <a href="about.html">About Us</a>
     </div>
-    <div class="nav-drawer-footer">Victoria University · Market Plaza Tower</div>
+    <div class="nav-drawer-footer"><span>Victoria University · Market Plaza Tower</span><span class="dev-credit">Designed &amp; Developed by <a href="https://jeiso-n.github.io/joel-muganzi-portfolio/" target="_blank" rel="noopener noreferrer">Joel Muganzi Jeison</a></span></div>
   </nav>
 
   <main>
 
-    <!-- ── FLOOR SELECTOR GRID ── -->
+    <!-- ── ARCHITECTURAL FLOOR DIRECTORY ── -->
     <div class="floor-selector" id="floorSelector">
       <div class="floor-selector-header">
-        <h2>Select a Floor to Explore</h2>
-        <p class="floor-selector-desc">Choose any level to open interactive SVG floor plans and room rosters</p>
+        <span class="floor-selector-eyebrow">Market Plaza Tower &middot; 12 Levels</span>
+        <h2>Explore Victoria University Tower</h2>
+        <p class="floor-selector-desc">Search any room, office, lab or facility — or choose a level below to open its interactive floor map.</p>
+
+        <div class="home-mobile-search" aria-label="Quick campus room search">
+          <div class="home-mobile-search-field">
+            <span class="home-mobile-search-ico" aria-hidden="true">&#128269;</span>
+            <input
+              type="search"
+              id="homeMobileSearch"
+              placeholder="Search room, restroom, cafeteria, lab&hellip;"
+              autocomplete="off"
+              aria-label="Search rooms and facilities"
+              spellcheck="false"
+            >
+            <button type="button" class="home-mobile-search-clear" id="homeMobileSearchClear" aria-label="Clear search" hidden>&times;</button>
+          </div>
+          <div class="search-results" id="homeMobileSearchResults" role="listbox" aria-label="Quick search results"></div>
+        </div>
       </div>
-      <div class="floor-grid">
-        <a href="floors/floor-b2.html" class="floor-btn basement" id="btn-b2" aria-label="Basement 2">
-          <span class="floor-number">B2</span>
-          <span class="floor-tag">Basement 2</span>
-        </a>
-        <a href="floors/floor-b1.html" class="floor-btn basement" id="btn-b1" aria-label="Basement 1">
-          <span class="floor-number">B1</span>
-          <span class="floor-tag">Basement 1</span>
-        </a>
-        <a href="floors/floor-g.html"  class="floor-btn ground"   id="btn-g"  aria-label="Ground Floor">
-          <span class="floor-number">G</span>
-          <span class="floor-tag">Main Entrance</span>
-        </a>
-        <a href="floors/floor-1.html"  class="floor-btn"          id="btn-1"  aria-label="Floor 1">
-          <span class="floor-number">1</span>
-          <span class="floor-tag">Floor 1</span>
-        </a>
-        <a href="floors/floor-2.html"  class="floor-btn"          id="btn-2"  aria-label="Floor 2">
-          <span class="floor-number">2</span>
-          <span class="floor-tag">Floor 2</span>
-        </a>
-        <a href="floors/floor-3.html"  class="floor-btn"          id="btn-3"  aria-label="Floor 3">
-          <span class="floor-number">3</span>
-          <span class="floor-tag">Floor 3</span>
-        </a>
-        <a href="floors/floor-4.html"  class="floor-btn"          id="btn-4"  aria-label="Floor 4">
-          <span class="floor-number">4</span>
-          <span class="floor-tag">Floor 4</span>
-        </a>
-        <a href="floors/floor-5.html"  class="floor-btn"          id="btn-5"  aria-label="Floor 5">
-          <span class="floor-number">5</span>
-          <span class="floor-tag">Floor 5</span>
-        </a>
-        <a href="floors/floor-6.html"  class="floor-btn"          id="btn-6"  aria-label="Floor 6">
-          <span class="floor-number">6</span>
-          <span class="floor-tag">Floor 6</span>
-        </a>
-        <a href="floors/floor-7.html"  class="floor-btn"          id="btn-7"  aria-label="Floor 7">
-          <span class="floor-number">7</span>
-          <span class="floor-tag">Floor 7</span>
-        </a>
-        <a href="floors/floor-8.html"  class="floor-btn"          id="btn-8"  aria-label="Floor 8">
-          <span class="floor-number">8</span>
-          <span class="floor-tag">Floor 8</span>
-        </a>
-        <a href="floors/floor-9.html"  class="floor-btn"          id="btn-9"  aria-label="Floor 9">
-          <span class="floor-number">9</span>
-          <span class="floor-tag">Floor 9</span>
-        </a>
+
+      <div class="floor-directory">
+        <!-- Zone 1: Ground Level -->
+        <section class="floor-zone" aria-label="Ground Level">
+          <div class="floor-zone-header">
+            <span class="floor-zone-label">Ground Level</span>
+            <span class="floor-zone-meta">Main Access &amp; Inquiries</span>
+          </div>
+          <div class="floor-grid-featured">
+            <a href="floors/floor-g.html" class="floor-btn ground" id="btn-g" aria-label="Ground Floor">
+              <span class="floor-btn-main">
+                <span class="floor-number">G</span>
+                <span class="floor-btn-copy">
+                  <span class="floor-title">Ground Floor</span>
+                  <span class="floor-tag">Main Entrance &middot; Reception &middot; Student Support</span>
+                </span>
+              </span>
+              <span class="floor-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Zone 2: Basement Levels -->
+        <section class="floor-zone" aria-label="Basement Levels">
+          <div class="floor-zone-header">
+            <span class="floor-zone-label">Basements</span>
+            <span class="floor-zone-meta">Registration, Studios &amp; Study</span>
+          </div>
+          <div class="floor-grid-basements">
+            <a href="floors/floor-b1.html" class="floor-btn basement" id="btn-b1" aria-label="Basement 1">
+              <span class="floor-number">B1</span>
+              <span class="floor-btn-copy">
+                <span class="floor-title">Basement 1</span>
+                <span class="floor-tag">Registration &amp; Study</span>
+              </span>
+            </a>
+            <a href="floors/floor-b2.html" class="floor-btn basement" id="btn-b2" aria-label="Basement 2">
+              <span class="floor-number">B2</span>
+              <span class="floor-btn-copy">
+                <span class="floor-title">Basement 2</span>
+                <span class="floor-tag">Studios &amp; Mech Lab</span>
+              </span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Zone 3: Upper Tower Floors -->
+        <section class="floor-zone" aria-label="Upper Tower Floors">
+          <div class="floor-zone-header">
+            <span class="floor-zone-label">Upper Floors</span>
+            <span class="floor-zone-meta">Levels 1 &ndash; 9</span>
+          </div>
+          <div class="floor-grid floor-grid-upper">
+            <a href="floors/floor-1.html" class="floor-btn" id="btn-1" aria-label="Floor 1">
+              <span class="floor-number">1</span>
+              <span class="floor-tag">Floor 1</span>
+            </a>
+            <a href="floors/floor-2.html" class="floor-btn" id="btn-2" aria-label="Floor 2">
+              <span class="floor-number">2</span>
+              <span class="floor-tag">Floor 2</span>
+            </a>
+            <a href="floors/floor-3.html" class="floor-btn" id="btn-3" aria-label="Floor 3">
+              <span class="floor-number">3</span>
+              <span class="floor-tag">Floor 3</span>
+            </a>
+            <a href="floors/floor-4.html" class="floor-btn" id="btn-4" aria-label="Floor 4">
+              <span class="floor-number">4</span>
+              <span class="floor-tag">Floor 4</span>
+            </a>
+            <a href="floors/floor-5.html" class="floor-btn" id="btn-5" aria-label="Floor 5">
+              <span class="floor-number">5</span>
+              <span class="floor-tag">Floor 5</span>
+            </a>
+            <a href="floors/floor-6.html" class="floor-btn" id="btn-6" aria-label="Floor 6">
+              <span class="floor-number">6</span>
+              <span class="floor-tag">Floor 6</span>
+            </a>
+            <a href="floors/floor-7.html" class="floor-btn" id="btn-7" aria-label="Floor 7">
+              <span class="floor-number">7</span>
+              <span class="floor-tag">Floor 7</span>
+            </a>
+            <a href="floors/floor-8.html" class="floor-btn" id="btn-8" aria-label="Floor 8">
+              <span class="floor-number">8</span>
+              <span class="floor-tag">Floor 8</span>
+            </a>
+            <a href="floors/floor-9.html" class="floor-btn" id="btn-9" aria-label="Floor 9">
+              <span class="floor-number">9</span>
+              <span class="floor-tag">Floor 9</span>
+            </a>
+          </div>
+        </section>
       </div>
 
       <div class="building-info">
-        <p>📍 <strong>Main Entrance:</strong> Ground Floor, Market Plaza</p>
-        <p>🛗 <strong>Elevators &amp; Stairs:</strong> Access to all floors B2 through Floor 9</p>
-        <p>🔍 <strong>Room Navigation:</strong> Search room code or click floor for layout map</p>
-        <p>🎓 <strong>Student Inquiries:</strong> Student Support Office on Ground Floor (G02)</p>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#128205;</span>
+          <p class="building-info-copy"><strong>Main Entrance:</strong> Ground Floor, Market Plaza (between Marketing Office &amp; Pharmacy)</p>
+        </div>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#128727;</span>
+          <p class="building-info-copy"><strong>Elevators &amp; Stairs:</strong> Dual-elevator core and stairs across Basement 2 through Floor 9</p>
+        </div>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#128269;</span>
+          <p class="building-info-copy"><strong>Smart Wayfinding:</strong> Search room codes, restrooms, cafeteria or offices for guided routes</p>
+        </div>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#127891;</span>
+          <p class="building-info-copy"><strong>Student Inquiries:</strong> Visit Student Support Office on Ground Floor (Room G02)</p>
+        </div>
       </div>
     </div>
   </main>
@@ -180,6 +251,7 @@
     <div class="footer-bottom">
       <span>&copy; 2026 Victoria University Uganda. All Rights Reserved.</span>
       <span>Victoria University Tower Navigator · Market Plaza</span>
+      <span class="dev-credit">Designed &amp; Developed by <a href="https://jeiso-n.github.io/joel-muganzi-portfolio/" target="_blank" rel="noopener noreferrer">Joel Muganzi Jeison</a></span>
     </div>
   </footer>
 </body>

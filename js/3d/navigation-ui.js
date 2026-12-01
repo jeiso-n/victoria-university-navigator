@@ -75,12 +75,30 @@ class NavigatorController {
     this.theme = this.readSavedTheme();
 
     this.overlayEl = null;
-    this.applyTheme(this.theme);
+    this.applyTheme(this.theme, { persist: false });
+    this.bindSystemThemeListener();
     this.mountToggle();
     this.enhance2DPages();
     this.syncResponsiveModeUI();
     this.bindResponsiveEvents();
     this.restoreFromUrlOrState();
+  }
+
+  bindSystemThemeListener() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemChange = (e) => {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(THEME_KEY);
+      } catch (_) { }
+      if (saved !== 'dark' && saved !== 'light') {
+        this.applyTheme(e.matches ? 'dark' : 'light', { persist: false });
+      }
+    };
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onSystemChange);
+    }
   }
 
   bindResponsiveEvents() {
@@ -126,20 +144,25 @@ class NavigatorController {
 
   readSavedTheme() {
     try {
-      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
-    } catch (_) {
-      return 'light';
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch (_) { }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
     }
+    return 'light';
   }
 
-  applyTheme(theme) {
+  applyTheme(theme, options = { persist: true }) {
     this.theme = theme === 'dark' ? 'dark' : 'light';
     const isDark = this.theme === 'dark';
     document.documentElement.setAttribute('data-theme', this.theme);
     document.body.classList.toggle('dark-mode', isDark);
-    try {
-      localStorage.setItem(THEME_KEY, this.theme);
-    } catch (_) { }
+    if (options && options.persist !== false) {
+      try {
+        localStorage.setItem(THEME_KEY, this.theme);
+      } catch (_) { }
+    }
 
     const label = isDark ? 'Light' : 'Dark';
     const aria = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
@@ -160,7 +183,13 @@ class NavigatorController {
   }
 
   toggleTheme() {
-    this.applyTheme(this.theme === 'dark' ? 'light' : 'dark');
+    this.applyTheme(this.theme === 'dark' ? 'light' : 'dark', { persist: true });
+  }
+
+  openRoomById(roomId) {
+    const rm = findRoomByIdOrAlias(roomId);
+    if (!rm) return;
+    this.openIn3DWithRoom(rm);
   }
 
   mountToggle() {
@@ -207,7 +236,7 @@ class NavigatorController {
       } else {
         headerInner.appendChild(themeBtn);
       }
-      this.applyTheme(this.theme);
+      this.applyTheme(this.theme, { persist: false });
     }
   }
 

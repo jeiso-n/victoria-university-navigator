@@ -282,12 +282,36 @@ async function run() {
       assert.equal(consoleErrors.length, 0, `${ctxLabel}: Console errors: ${consoleErrors.join('; ')}`);
     };
 
-    // 1. Desktop (1280x800) on index.html
+    // 1. Desktop (1280x800) on index.html (verify System prefers-color-scheme: dark auto-detection first, then test explicit Light/Dark toggles)
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1280,
       height: 800,
       deviceScaleFactor: 1,
       mobile: false,
+    });
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+    });
+
+    await test('System prefers-color-scheme: dark auto-applies Dark Mode when no explicit preference is stored', async () => {
+      resetErrors();
+      await cdp.navigate(`${baseUrl}/index.html`);
+      await cdp.waitFor("window.__VU_NAVIGATOR__ && document.getElementById('vu-theme-toggle')");
+      const sysCheck = await cdp.eval(`(() => ({
+        theme: document.documentElement.getAttribute('data-theme'),
+        stored: localStorage.getItem('vu_theme_v1'),
+        btnText: document.getElementById('vu-theme-toggle').textContent.trim(),
+      }))()`);
+      assert.equal(sysCheck.theme, 'dark');
+      assert.equal(sysCheck.stored, null);
+      assert.equal(sysCheck.btnText, 'Light');
+      // Switch emulated media back to light for deterministic light-baseline tests
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value: 'light' }],
+      });
+      await cdp.waitFor("document.documentElement.getAttribute('data-theme') === 'light'", 4000, 'OS prefers-color-scheme: light update');
+      assert.equal(await cdp.eval("document.documentElement.getAttribute('data-theme')"), 'light');
+      assertNoBrowserErrors('System prefers-color-scheme dark/light');
     });
 
     await test('Desktop index.html loads with 2D/3D toggle and working 2D search', async () => {
@@ -582,24 +606,28 @@ async function run() {
 
       // Click Reset View and confirm it restores the separate h1.png standard 3D perspective camera preset while keeping selected destination
       await cdp.eval("document.getElementById('vu3d-btn-reset').click()");
-      await new Promise(r => setTimeout(r, 850));
+      await cdp.waitFor("window.__VU_NAVIGATOR__.sceneManager.cameraController.animating === false", 8000, 'Reset View camera settled');
       const afterResetView = await cdp.eval(`(() => {
         const nav = window.__VU_NAVIGATOR__;
         const sm = nav.sceneManager;
+        const expected = sm.cameraController.getStandardFloorPose('G').pos;
         return {
           topDown: nav.topDown,
           btnActive: document.getElementById('vu3d-btn-topdown').classList.contains('active'),
           camX: Number(sm.camera.position.x.toFixed(1)),
           camY: Number(sm.camera.position.y.toFixed(1)),
           camZ: Number(sm.camera.position.z.toFixed(1)),
+          expX: Number(expected.x.toFixed(1)),
+          expY: Number(expected.y.toFixed(1)),
+          expZ: Number(expected.z.toFixed(1)),
           selectedId: nav.selectedRoom?.id,
         };
       })()`);
       assert.equal(afterResetView.topDown, false);
       assert.equal(afterResetView.btnActive, false);
-      assert.equal(afterResetView.camX, 35);
-      assert.equal(afterResetView.camY, 31);
-      assert.equal(afterResetView.camZ, 44);
+      assert.ok(Math.abs(afterResetView.camX - afterResetView.expX) <= 0.2, `camX mismatch: ${JSON.stringify(afterResetView)}`);
+      assert.ok(Math.abs(afterResetView.camY - afterResetView.expY) <= 0.2, `camY mismatch: ${JSON.stringify(afterResetView)}`);
+      assert.ok(Math.abs(afterResetView.camZ - afterResetView.expZ) <= 0.2, `camZ mismatch: ${JSON.stringify(afterResetView)}`);
       assert.equal(afterResetView.selectedId, 'room-305');
 
       // Verify Cafeteria L-shaped geometry (cafe.png), doorway pin (-10.35, -21.53), route to Cafeteria door, and h1.png Reset View on Floor 9
@@ -806,7 +834,7 @@ async function run() {
       }))()`);
       assert.equal(darkState.attr, 'dark');
       assert.equal(darkState.stored, 'dark');
-      assert.equal(darkState.bgHex, 0x0b1325);
+      assert.equal(darkState.bgHex, 0x0d1117);
       assert.equal(darkState.btnText, 'Light');
       assert.equal(darkState.headerBtnText, 'Light');
       await snap('verify_dark_mode_3d.png');
@@ -1020,15 +1048,20 @@ async function run() {
       assertNoBrowserErrors('Mobile directions.html & floor-3.html');
     });
 
-    await test('Responsive viewport matrix (360x800, 430x932, 844x390 landscape, 768x1024, 1920x1080) renders cleanly with zero overflow', async () => {
+    await test('Responsive viewport matrix (320x568, 360x800, 375x812, 390x844, 430x932, 768x1024, 844x390 landscape, 1280x800, 1920x1080), Dark Mode, Developer Credits & Zero-Overflow', async () => {
       resetErrors();
       const matrix = [
-        { width: 360, height: 800, mobile: true, expectMobile: true, snapName: 'verify_mobile_360x800.png' },
-        { width: 430, height: 932, mobile: true, expectMobile: true, snapName: null },
-        { width: 844, height: 390, mobile: true, expectMobile: true, snapName: 'verify_mobile_landscape_844x390.png' },
-        { width: 768, height: 1024, mobile: true, expectMobile: true, snapName: null },
-        { width: 1920, height: 1080, mobile: false, expectMobile: false, snapName: null },
+        { width: 320, height: 568, mobile: true, expectMobile: true, snapHome: 'redesign_home_320_light.png', snapFloor: null },
+        { width: 360, height: 800, mobile: true, expectMobile: true, snapHome: null, snapFloor: 'redesign_floor_b2_360_light.png' },
+        { width: 375, height: 812, mobile: true, expectMobile: true, snapHome: null, snapFloor: null },
+        { width: 390, height: 844, mobile: true, expectMobile: true, snapHome: 'redesign_home_390_light.png', snapFloor: null },
+        { width: 430, height: 932, mobile: true, expectMobile: true, snapHome: null, snapFloor: null },
+        { width: 768, height: 1024, mobile: true, expectMobile: true, snapHome: null, snapFloor: null },
+        { width: 844, height: 390, mobile: true, expectMobile: true, snapHome: null, snapFloor: null, snapMap: 'verify_mobile_landscape_844x390.png' },
+        { width: 1280, height: 800, mobile: false, expectMobile: false, snapHome: 'redesign_home_desktop_1280_light.png', snapFloor: null },
+        { width: 1920, height: 1080, mobile: false, expectMobile: false, snapHome: null, snapFloor: null },
       ];
+
       for (const vp of matrix) {
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width: vp.width,
@@ -1038,22 +1071,132 @@ async function run() {
         });
         await cdp.navigate(`${baseUrl}/index.html`);
         await cdp.waitFor("window.__VU_NAVIGATOR__ && document.getElementById('home-launch-3d')");
-        const check = await cdp.eval(`(() => ({
-          isMobileMode: window.__VU_NAVIGATOR__.isMobileMode,
-          noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
-          btn3dHidden: Boolean(document.getElementById('btn-mode-3d')?.hidden),
-        }))()`);
-        assert.equal(check.isMobileMode, vp.expectMobile, `Viewport ${vp.width}x${vp.height} mobile detection mismatch`);
-        assert.equal(check.noOverflow, true, `Horizontal overflow detected at ${vp.width}x${vp.height}`);
-        assert.equal(check.btn3dHidden, vp.expectMobile);
 
-        if (vp.expectMobile && vp.snapName) {
+        const check = await cdp.eval(`(() => {
+          const headerRect = document.querySelector('header .header-inner')?.getBoundingClientRect();
+          const themeRect = document.getElementById('vu-theme-toggle')?.getBoundingClientRect();
+          const creditLink = document.querySelector('footer .dev-credit a');
+          const creditSpan = document.querySelector('footer .dev-credit');
+          return {
+            isMobileMode: window.__VU_NAVIGATOR__.isMobileMode,
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+            headerRightFits: headerRect ? headerRect.right <= window.innerWidth + 1 : false,
+            themeRightFits: themeRect ? themeRect.right <= window.innerWidth + 1 : false,
+            btn3dHidden: Boolean(document.getElementById('btn-mode-3d')?.hidden),
+            creditText: creditSpan ? creditSpan.textContent.trim() : '',
+            creditHref: creditLink ? creditLink.getAttribute('href') : '',
+            creditTarget: creditLink ? creditLink.getAttribute('target') : '',
+            creditRel: creditLink ? creditLink.getAttribute('rel') : '',
+          };
+        })()`);
+        assert.equal(check.isMobileMode, vp.expectMobile, `Viewport ${vp.width}x${vp.height} mobile detection mismatch`);
+        assert.equal(check.noOverflow, true, `Horizontal overflow on index.html at ${vp.width}x${vp.height} (scrollWidth=${check.scrollWidth}, innerWidth=${check.innerWidth})`);
+        assert.equal(check.headerRightFits, true, `Header overflowed right edge at ${vp.width}x${vp.height}`);
+        assert.equal(check.themeRightFits, true, `Theme toggle button clipped past right edge at ${vp.width}x${vp.height}`);
+        assert.equal(check.btn3dHidden, vp.expectMobile);
+        assert.equal(check.creditText, 'Designed & Developed by Joel Muganzi Jeison');
+        assert.equal(check.creditHref, 'https://jeiso-n.github.io/joel-muganzi-portfolio/');
+        assert.equal(check.creditTarget, '_blank');
+        assert.ok(check.creditRel.includes('noopener') && check.creditRel.includes('noreferrer'));
+
+        if (vp.snapHome) {
+          await snapMobile(vp.snapHome);
+        }
+
+        // Capture Dark Mode homepage at 390x844 and 1280x800 + verify charcoal dark palette
+        if ((vp.width === 390 && vp.height === 844) || (vp.width === 1280 && vp.height === 800)) {
+          await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+          await new Promise(r => setTimeout(r, 250));
+          const darkCheck = await cdp.eval(`(() => ({
+            theme: document.documentElement.getAttribute('data-theme'),
+            bodyBg: getComputedStyle(document.body).backgroundColor,
+            cardBg: getComputedStyle(document.getElementById('floorSelector')).backgroundColor,
+          }))()`);
+          assert.equal(darkCheck.theme, 'dark');
+          assert.equal(darkCheck.bodyBg, 'rgb(13, 17, 23)');
+          assert.notEqual(darkCheck.cardBg, 'rgb(255, 255, 255)');
+          await snapMobile(vp.width === 390 ? 'redesign_home_390_dark.png' : 'redesign_home_desktop_1280_dark.png');
+          await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+        }
+
+        // Test tapping a room on Ground Floor in Mobile 2D Navigator at 390x844 (verifies a1.png black focus ring fix)
+        if (vp.width === 390 && vp.height === 844) {
+          // Verify inline mobile homepage quick search opens room in 2D map
+          const quickSearchOk = await cdp.eval(`(() => {
+            const inp = document.getElementById('homeMobileSearch');
+            inp.value = 'Marketing';
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            const item = document.querySelector('#homeMobileSearchResults .search-result-item[data-room-id="marketing-office"]');
+            if (!item) return false;
+            item.click();
+            return true;
+          })()`);
+          assert.equal(quickSearchOk, true, 'Mobile homepage quick search failed to find Marketing Office');
+          await cdp.waitFor("document.getElementById('vu-mobile-2d-overlay')?.classList.contains('open')", 10000);
+          await cdp.waitFor("document.querySelector('.vu2d-room.is-selected[data-room-id=\"marketing-office\"]')", 10000);
+
+          const focusRingAudit = await cdp.eval(`(() => {
+            const g = document.querySelector('.vu2d-room.is-selected');
+            g.focus();
+            const gStyle = getComputedStyle(g);
+            const shapeStyle = getComputedStyle(g.querySelector('.vu2d-room-shape'));
+            return {
+              outlineStyle: gStyle.outlineStyle,
+              filter: shapeStyle.filter,
+            };
+          })()`);
+          assert.equal(focusRingAudit.outlineStyle, 'none', `SVG room group must have outline:none to prevent black oval: ${JSON.stringify(focusRingAudit)}`);
+          assert.equal(focusRingAudit.filter, 'none', `SVG room shape must not use px drop-shadow filter: ${JSON.stringify(focusRingAudit)}`);
+          await snapMobile('redesign_mobile_2d_room_selected_light.png');
+
+          // Toggle dark mode while room is selected & confirm active room + floor are preserved!
+          await cdp.eval("document.getElementById('vu2d-theme-toggle').click()");
+          const preservedAfterDark = await cdp.eval(`(() => ({
+            theme: document.documentElement.getAttribute('data-theme'),
+            selectedId: window.__VU_NAVIGATOR__.mobileNavigator.selectedRoom?.id,
+            floor: window.__VU_NAVIGATOR__.mobileNavigator.activeFloor,
+          }))()`);
+          assert.equal(preservedAfterDark.theme, 'dark');
+          assert.equal(preservedAfterDark.selectedId, 'marketing-office');
+          assert.equal(preservedAfterDark.floor, 'G');
+          await snapMobile('redesign_mobile_2d_dark.png');
+          await cdp.eval("document.getElementById('vu2d-theme-toggle').click()");
+        }
+
+        // Verify floors/floor-b2.html zero overflow & segmented 3-button toggle on 320px and 360px (fixes a4.png)
+        if (vp.width === 320 || vp.width === 360) {
+          await cdp.navigate(`${baseUrl}/floors/floor-b2.html`);
+          await cdp.waitFor("document.querySelector('.floor-3d-cta')", 10000);
+          const flCheck = await cdp.eval(`(() => {
+            const btns = [...document.querySelectorAll('.floor-plan-toggle .toggle-btn')];
+            return {
+              scrollWidth: document.documentElement.scrollWidth,
+              innerWidth: window.innerWidth,
+              noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+              btnCount: btns.length,
+              allMin44: btns.every(b => b.getBoundingClientRect().height >= 43.5),
+            };
+          })()`);
+          assert.equal(flCheck.noOverflow, true, `Overflow on floor-b2.html at ${vp.width}px: ${JSON.stringify(flCheck)}`);
+          assert.equal(flCheck.btnCount, 3);
+          assert.equal(flCheck.allMin44, true, `Toggle buttons < 44px height at ${vp.width}px: ${JSON.stringify(flCheck)}`);
+          if (vp.snapFloor) {
+            await snapMobile(vp.snapFloor);
+            await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+            await snapMobile('redesign_floor_b2_360_dark.png');
+            await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+          }
+        }
+
+        if (vp.snapMap) {
           await cdp.eval("document.getElementById('home-launch-3d').click()");
           await cdp.waitFor("document.getElementById('vu-mobile-2d-overlay')?.classList.contains('open')");
-          await snapMobile(vp.snapName);
+          await snapMobile(vp.snapMap);
         }
       }
-      assertNoBrowserErrors('Multi-viewport matrix');
+      assertNoBrowserErrors('Multi-viewport redesign matrix');
     });
 
     // 3. Graceful WebGL Fallback Test on Desktop (1280x800)
