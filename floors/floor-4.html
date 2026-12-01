@@ -83,19 +83,34 @@
       <a href="./floor-5.html">Floor 5 &rarr;</a>
     </div>
 
-    <div class="map-coming-soon">
-      <div class="cs-icon">🏗️</div>
-      <h3>Department of Pharmacy</h3>
-      <p>Floor 4 is currently undergoing renovation and laboratory outfitting.</p>
-      <p style="margin-top:0.5rem; color:var(--text-muted); font-size:0.86rem;">For Pharmacy inquiries, please contact the H.O.D Pharmacy office on Floor 3 (Room 305) or the Dean's Office.</p>
-    </div>
-
-    <div class="room-cards">
-      <div class="room-card">
-        <h3>Department of Pharmacy</h3>
-        <p>Status: Under active facility upgrade</p>
+    <!-- ── FLOOR PLAN SECTION (INTERACTIVE 2D MAP + RENOVATION NOTICE) ── -->
+    <section class="floor-plan-section" id="floor-plan-section-4">
+      <div class="floor-plan-toggle">
+        <button class="toggle-btn active" data-view="map" id="map-btn-4">Map View</button>
+        <button class="toggle-btn" data-view="list" id="list-btn-4">Room List</button>
       </div>
-    </div>
+
+      <div class="floor4-renovation-banner" role="status">
+        <strong>Department of Pharmacy — Under Renovation:</strong> Floor 4 is undergoing laboratory outfitting. For Pharmacy inquiries, visit H.O.D Pharmacy on Floor 3 (Room 305) or the Dean's Office.
+      </div>
+
+      <div
+        class="svg-map-container vu-emap-host"
+        id="svg-map-4"
+        data-vu-interactive-map="true"
+        data-floor="4"
+      ></div>
+
+      <div class="list-view hidden" id="list-4">
+        <h2 style="margin-bottom:1rem;font-size:1.1rem;font-weight:700;color:var(--vu-navy)">Floor 4 Directory</h2>
+        <div class="room-cards" style="display:grid;">
+          <div class="room-card">
+            <h3>Department of Pharmacy</h3>
+            <p>Status: Under active facility renovation and laboratory outfitting. Contact Room 305 (Floor 3) for assistance.</p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- ── OFFICIAL INSTITUTIONAL FOOTER ── -->

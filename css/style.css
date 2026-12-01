@@ -2558,8 +2558,9 @@ footer:not(.site-footer) {
   }
 
   .vu-theme-btn {
-    padding: 0.35rem 0.62rem;
-    font-size: 0.72rem;
+    width: 38px;
+    height: 38px;
+    padding: 0;
   }
 }
 
@@ -2683,9 +2684,9 @@ footer:not(.site-footer) {
   }
 
   .vu-theme-btn {
-    padding: 0.35rem 0.68rem;
-    font-size: 0.72rem;
-    min-height: 38px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
     flex-shrink: 0;
   }
 
@@ -2931,9 +2932,9 @@ footer:not(.site-footer) {
   }
 
   .vu-theme-btn {
-    padding: 0.3rem 0.52rem;
-    font-size: 0.66rem;
-    min-height: 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
   }
 
   .nav-hamburger {
@@ -4045,32 +4046,96 @@ body.vu-3d-open {
    THEME TOGGLE, PINNED BANNER & COMPLETE DARK MODE
    ========================================================================== */
 .vu-theme-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
   border: 1.5px solid var(--border);
   background: var(--bg-subtle);
-  color: var(--vu-navy);
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 800;
-  padding: 0.4rem 0.75rem;
+  color: #b45309;
   border-radius: var(--radius-full);
   cursor: pointer;
-  white-space: nowrap;
-  transition: border-color var(--transition);
+  flex-shrink: 0;
+  transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .vu-theme-btn:hover {
   border-color: var(--vu-blue);
   color: var(--vu-blue);
+  background: var(--vu-blue-light);
+}
+
+.vu-theme-btn:focus-visible {
+  outline: 2.5px solid var(--vu-blue);
+  outline-offset: 2px;
+}
+
+.vu-theme-btn:active {
+  transform: scale(0.94);
+}
+
+.vu-theme-icon-stack {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vu-theme-icon {
+  position: absolute;
+  inset: 0;
+  width: 18px;
+  height: 18px;
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Light theme active -> Sun icon visible */
+.vu-theme-btn .vu-icon-sun {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.vu-theme-btn .vu-icon-moon {
+  opacity: 0;
+  transform: scale(0.5) rotate(-45deg);
+}
+
+/* Dark theme active -> Moon icon visible */
+.vu-theme-btn.is-dark .vu-icon-sun,
+[data-theme="dark"] .vu-theme-btn .vu-icon-sun {
+  opacity: 0;
+  transform: scale(0.5) rotate(45deg);
+}
+
+.vu-theme-btn.is-dark .vu-icon-moon,
+[data-theme="dark"] .vu-theme-btn .vu-icon-moon {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
 }
 
 .vu-theme-btn.is-dark,
 [data-theme="dark"] .vu-theme-btn {
   background: #1e2530 !important;
   color: #fde047 !important;
-  border-color: rgba(253, 224, 71, 0.3) !important;
+  border-color: rgba(253, 224, 71, 0.34) !important;
+}
+
+.vu-theme-btn.is-dark:hover,
+[data-theme="dark"] .vu-theme-btn:hover {
+  background: #283241 !important;
+  border-color: #fde047 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vu-theme-icon {
+    transition: none;
+  }
 }
 
 .vu3d-pinned-banner {
@@ -5639,3 +5704,868 @@ body.vu-mobile-2d-open {
   border-color: rgba(251, 146, 60, 0.5);
   color: #fed7aa;
 }
+
+/* ==========================================================================
+   UNIFIED INTERACTIVE 2D MAP WORKSPACE & COMPLETE MAP LEGEND / MAP KEY
+   ========================================================================== */
+.home-interactive-map-section {
+  margin-bottom: 1.75rem;
+}
+
+.vu-emap-host {
+  padding: 0 !important;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+}
+
+.vu-emap-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--bg-surface);
+}
+
+.vu-emap-shell [hidden] {
+  display: none !important;
+}
+
+.vu-emap-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem 0.9rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.vu-emap-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.vu-emap-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: var(--radius-full);
+  background: var(--vu-blue-light);
+  border: 1px solid var(--vu-blue-border);
+  color: var(--vu-blue-hover);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.vu-emap-floor-heading {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--vu-navy);
+  white-space: nowrap;
+}
+
+.vu-emap-search-wrap {
+  position: relative;
+  flex: 1 1 230px;
+  max-width: 380px;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+}
+
+.vu-emap-search-ico {
+  position: absolute;
+  left: 12px;
+  display: inline-flex;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.vu-emap-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 34px 0 36px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.vu-emap-search-input:focus {
+  border-color: var(--vu-blue);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-glow);
+}
+
+.vu-emap-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.vu-emap-search-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 310px;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  z-index: 80;
+}
+
+.vu-emap-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.vu-legend-trigger-btn,
+.vu-emap-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 38px;
+  padding: 0 0.8rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--vu-navy);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color var(--transition), background var(--transition), color var(--transition);
+}
+
+.vu-legend-trigger-btn:hover,
+.vu-emap-expand-btn:hover {
+  border-color: var(--vu-blue);
+  background: var(--vu-blue-light);
+  color: var(--vu-blue);
+}
+
+.vu-legend-trigger-btn:focus-visible,
+.vu-emap-expand-btn:focus-visible {
+  outline: 2.5px solid var(--vu-blue);
+  outline-offset: 2px;
+}
+
+.vu-ui-icon {
+  flex-shrink: 0;
+}
+
+.vu-emap-floor-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.55rem 1.15rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.vu-emap-floor-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.vu-emap-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 540px;
+}
+
+.vu-emap-body.is-legend-open {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+.vu-emap-stage-wrap {
+  position: relative;
+  height: 560px;
+  min-height: 440px;
+  background: #eef4fa;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.vu-emap-stage {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.vu-emap-pinned-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #9a3412;
+  border-radius: var(--radius-full);
+  padding: 4px 8px 4px 11px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+  z-index: 15;
+}
+
+.vu-emap-pinned-pill button {
+  border: none;
+  background: #ff671f;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+/* Desktop Collapsible Map Legend Panel (beside map, never obstructing rooms) */
+.vu-emap-legend-panel {
+  display: none;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--bg-surface);
+  height: 560px;
+  min-width: 0;
+}
+
+.vu-emap-body.is-legend-open .vu-emap-legend-panel {
+  display: flex;
+}
+
+.vu-emap-legend-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.95rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.vu-emap-legend-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--vu-navy);
+  font-size: 0.88rem;
+}
+
+.vu-emap-legend-hide {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vu-emap-legend-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.8rem 0.95rem;
+  scrollbar-width: thin;
+}
+
+/* Inline Destination / Follow Footer Bar */
+.vu-emap-footer {
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  padding: 0.85rem 1.15rem;
+}
+
+.vu-emap-idle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.vu-emap-idle-text {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.vu-emap-dest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.vu-emap-dest-info {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.vu-emap-dest-info h4 {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--vu-navy);
+  line-height: 1.25;
+}
+
+.vu-emap-dest-info p {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.vu-emap-dest-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1 1 300px;
+  justify-content: flex-end;
+}
+
+.vu-emap-from-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.vu-emap-from-wrap select {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+}
+
+.vu-emap-dest-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.vu-emap-dest-btns .vu2d-primary-btn {
+  padding: 0 1.05rem;
+  height: 40px;
+  white-space: nowrap;
+}
+
+.vu-emap-dest-btns .vu2d-secondary-btn {
+  height: 40px;
+}
+
+.floor4-renovation-banner {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-left: 4px solid #f59e0b;
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  padding: 0.8rem 1rem;
+  font-size: 0.86rem;
+  margin-bottom: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Mobile 2D Overlay Header Actions (Map Key + Sun/Moon Icon) */
+.vu2d-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.vu2d-legend-btn {
+  height: 36px;
+  padding: 0 0.68rem;
+  font-size: 0.74rem;
+}
+
+.vu2d-search-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.vu3d-legend-btn {
+  height: 32px;
+  padding: 0 0.65rem;
+  font-size: 0.74rem;
+}
+
+/* Shared Map Legend Content Typography & Accurate Dual-Theme Swatches */
+.vu-legend-group + .vu-legend-group {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.vu-legend-group-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--vu-navy);
+  margin-bottom: 0.2rem;
+}
+
+.vu-legend-group-note {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  margin-bottom: 0.6rem;
+  line-height: 1.4;
+}
+
+.vu-legend-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.vu-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.vu-legend-visual {
+  width: 42px;
+  min-width: 42px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vu-leg-svg {
+  width: 38px;
+  height: 24px;
+  display: block;
+}
+
+.vu-legend-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vu-legend-copy strong {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.vu-legend-copy span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/* Exact SVG & Room Category Swatch Fidelity (Light Mode) */
+.vu-leg-swatch-selected { fill: #ffedd5; stroke: #ff671f; }
+.vu-leg-txt-selected { fill: #c2410c; }
+.vu-leg-route-stroke { stroke: #0284c7; }
+.vu-leg-stair-up { fill: #bae6fd; stroke: #0284c7; }
+.vu-leg-stair-up-txt { fill: #0369a1; }
+.vu-leg-stair-dn { fill: #e2e8f0; stroke: #475569; }
+.vu-leg-stair-dn-txt { fill: #475569; }
+.vu-leg-tread { stroke: #334155; }
+.vu-leg-wall { stroke: #334155; }
+.vu-leg-door { stroke: #0284c7; }
+.vu-leg-door-dot { fill: #0284c7; }
+.vu-leg-cat-restroom { fill: #bbf7d0; stroke: #15803d; }
+.vu-leg-txt-restroom { fill: #15803d; }
+
+.vu-leg-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1.8px solid transparent;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.vu-leg-cat-office   { background: #dbeafe; border-color: #1b365d; color: #1b365d; }
+.vu-leg-cat-study    { background: #fef3c7; border-color: #d97706; color: #92400e; }
+.vu-leg-cat-lab      { background: #d1fae5; border-color: #059669; color: #065f46; }
+.vu-leg-cat-meeting  { background: #e0f2fe; border-color: #0284c7; color: #075985; }
+.vu-leg-cat-medical  { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+.vu-leg-cat-social   { background: #cffafe; border-color: #0891b2; color: #155e75; }
+.vu-leg-cat-studio   { background: #ede9fe; border-color: #7c3aed; color: #5b21b6; }
+.vu-leg-cat-facility { background: #ccfbf1; border-color: #0d9488; color: #115e59; }
+.vu-leg-cat-utility  { background: #e2e8f0; border-color: #64748b; color: #334155; }
+
+/* Accessible Mobile & Overlay Map Key Bottom Sheet Modal */
+.vu-legend-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9800;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.vu-legend-modal[hidden] {
+  display: none !important;
+}
+
+.vu-legend-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 17, 29, 0.56);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.vu-legend-modal.open .vu-legend-backdrop {
+  opacity: 1;
+}
+
+.vu-legend-sheet {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 560px;
+  max-height: 82dvh;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-top: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vu-legend-modal.open .vu-legend-sheet {
+  transform: translateY(0);
+}
+
+@media (min-width: 769px) {
+  .vu-legend-modal {
+    align-items: center;
+    padding: 1.5rem;
+  }
+
+  .vu-legend-sheet {
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    max-height: 80vh;
+    transform: scale(0.96) translateY(8px);
+    opacity: 0;
+    transition: transform 0.22s ease, opacity 0.22s ease;
+  }
+
+  .vu-legend-modal.open .vu-legend-sheet {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+
+  .vu-legend-sheet-handle {
+    display: none;
+  }
+}
+
+.vu-legend-sheet-handle {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.55rem;
+}
+
+.vu-legend-sheet-handle span {
+  width: 40px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-strong);
+}
+
+.vu-legend-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.vu-legend-sheet-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.vu-legend-title-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--vu-blue-light);
+  border: 1px solid var(--vu-blue-border);
+  color: var(--vu-blue-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vu-legend-sheet-header h3 {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--vu-navy);
+  line-height: 1.2;
+}
+
+.vu-legend-sheet-header p {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.vu-legend-close-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vu-legend-close-btn:focus-visible {
+  outline: 2.5px solid var(--vu-blue);
+  outline-offset: 2px;
+}
+
+.vu-legend-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.15rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Responsive Embedded Map & Mobile Map Key Rules */
+@media (max-width: 980px) {
+  .vu-emap-body,
+  .vu-emap-body.is-legend-open {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 410px;
+  }
+
+  .vu-emap-legend-panel,
+  .vu-emap-body.is-legend-open .vu-emap-legend-panel {
+    display: none;
+  }
+
+  .vu-emap-stage-wrap {
+    height: 430px;
+    min-height: 360px;
+  }
+
+  .vu-emap-toolbar {
+    padding: 0.75rem 0.85rem;
+    gap: 0.55rem;
+  }
+
+  .vu-emap-search-wrap {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .vu-emap-floor-strip {
+    padding: 0.45rem 0.85rem;
+  }
+
+  .vu-emap-footer {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .vu-emap-dest-controls {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .vu-emap-dest-btns {
+    width: 100%;
+  }
+
+  .vu-emap-dest-btns .vu2d-primary-btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .vu-emap-stage-wrap {
+    height: 380px;
+    min-height: 320px;
+  }
+
+  .vu-emap-expand-label {
+    display: none;
+  }
+
+  .vu-emap-expand-btn {
+    width: 38px;
+    padding: 0;
+  }
+
+  .vu-emap-live-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .vu2d-legend-btn {
+    padding: 0 0.5rem;
+    font-size: 0.7rem;
+    gap: 0.25rem;
+  }
+
+  .vu2d-legend-label {
+    display: none;
+  }
+
+  .vu2d-legend-btn::after {
+    content: 'Key';
+  }
+}
+
+/* Charcoal Dark Mode for Embedded Interactive 2D Map & Map Legend */
+[data-theme="dark"] .vu-emap-shell,
+[data-theme="dark"] .vu-emap-toolbar,
+[data-theme="dark"] .vu-emap-legend-panel,
+[data-theme="dark"] .vu-emap-footer,
+[data-theme="dark"] .vu-emap-search-dropdown,
+[data-theme="dark"] .vu-legend-sheet {
+  background: #161b22;
+  border-color: rgba(240, 246, 252, 0.12);
+  color: #f0f6fc;
+}
+
+[data-theme="dark"] .vu-emap-floor-strip {
+  background: #12171f;
+  border-color: rgba(240, 246, 252, 0.1);
+}
+
+[data-theme="dark"] .vu-emap-stage-wrap {
+  background: #0d1117;
+}
+
+[data-theme="dark"] .vu-emap-floor-heading,
+[data-theme="dark"] .vu-emap-legend-title,
+[data-theme="dark"] .vu-emap-dest-info h4,
+[data-theme="dark"] .vu-legend-group-title,
+[data-theme="dark"] .vu-legend-sheet-header h3 {
+  color: #f0f6fc;
+}
+
+[data-theme="dark"] .vu-legend-trigger-btn,
+[data-theme="dark"] .vu-emap-expand-btn,
+[data-theme="dark"] .vu-emap-legend-hide,
+[data-theme="dark"] .vu-legend-close-btn,
+[data-theme="dark"] .vu-emap-search-input {
+  background: #1e2530 !important;
+  border-color: rgba(240, 246, 252, 0.14) !important;
+  color: #f0f6fc !important;
+}
+
+[data-theme="dark"] .vu-legend-trigger-btn:hover,
+[data-theme="dark"] .vu-emap-expand-btn:hover {
+  background: #283241 !important;
+  border-color: #38bdf8 !important;
+  color: #7dd3fc !important;
+}
+
+[data-theme="dark"] .vu-emap-pinned-pill {
+  background: rgba(251, 146, 60, 0.16);
+  border-color: rgba(251, 146, 60, 0.5);
+  color: #fed7aa;
+}
+
+[data-theme="dark"] .floor4-renovation-banner {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+}
+
+/* Exact SVG & Room Category Swatch Fidelity (Charcoal Dark Mode) */
+[data-theme="dark"] .vu-leg-swatch-selected { fill: #3d2415; stroke: #fb923c; }
+[data-theme="dark"] .vu-leg-txt-selected { fill: #fdba74; }
+[data-theme="dark"] .vu-leg-route-stroke { stroke: #38bdf8; }
+[data-theme="dark"] .vu-leg-stair-up { fill: #0c4a6e; stroke: #38bdf8; }
+[data-theme="dark"] .vu-leg-stair-up-txt { fill: #38bdf8; }
+[data-theme="dark"] .vu-leg-stair-dn { fill: #1e2530; stroke: #64748b; }
+[data-theme="dark"] .vu-leg-stair-dn-txt { fill: #b1bac4; }
+[data-theme="dark"] .vu-leg-tread { stroke: #94a3b8; }
+[data-theme="dark"] .vu-leg-wall { stroke: #cbd5e1; }
+[data-theme="dark"] .vu-leg-door { stroke: #38bdf8; }
+[data-theme="dark"] .vu-leg-door-dot { fill: #38bdf8; }
+[data-theme="dark"] .vu-leg-cat-restroom { fill: #173d28; stroke: #4ade80; }
+[data-theme="dark"] .vu-leg-txt-restroom { fill: #4ade80; }
+
+[data-theme="dark"] .vu-leg-cat-office   { background: #1a2d47; border-color: #60a5fa; color: #bfdbfe; }
+[data-theme="dark"] .vu-leg-cat-study    { background: #3b2812; border-color: #fbbf24; color: #fde68a; }
+[data-theme="dark"] .vu-leg-cat-lab      { background: #14382c; border-color: #34d399; color: #a7f3d0; }
+[data-theme="dark"] .vu-leg-cat-meeting  { background: #13314a; border-color: #38bdf8; color: #bae6fd; }
+[data-theme="dark"] .vu-leg-cat-medical  { background: #421922; border-color: #f87171; color: #fecaca; }
+[data-theme="dark"] .vu-leg-cat-social   { background: #153642; border-color: #22d3ee; color: #a5f3fc; }
+[data-theme="dark"] .vu-leg-cat-studio   { background: #2a1e4d; border-color: #a78bfa; color: #ddd6fe; }
+[data-theme="dark"] .vu-leg-cat-facility { background: #143736; border-color: #2dd4bf; color: #99f6e4; }
+[data-theme="dark"] .vu-leg-cat-utility  { background: #232c3a; border-color: #94a3b8; color: #e2e8f0; }

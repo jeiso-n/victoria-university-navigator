@@ -293,24 +293,36 @@ async function run() {
       features: [{ name: 'prefers-color-scheme', value: 'dark' }],
     });
 
-    await test('System prefers-color-scheme: dark auto-applies Dark Mode when no explicit preference is stored', async () => {
+    await test('System prefers-color-scheme: dark auto-applies Dark Mode with Moon SVG icon (zero text) and switches to Sun icon on Light', async () => {
       resetErrors();
       await cdp.navigate(`${baseUrl}/index.html`);
-      await cdp.waitFor("window.__VU_NAVIGATOR__ && document.getElementById('vu-theme-toggle')");
-      const sysCheck = await cdp.eval(`(() => ({
-        theme: document.documentElement.getAttribute('data-theme'),
-        stored: localStorage.getItem('vu_theme_v1'),
-        btnText: document.getElementById('vu-theme-toggle').textContent.trim(),
-      }))()`);
+      await cdp.waitFor("window.__VU_NAVIGATOR__ && document.getElementById('vu-theme-toggle')?.querySelector('.vu-icon-moon')");
+      const sysCheck = await cdp.eval(`(() => {
+        const btn = document.getElementById('vu-theme-toggle');
+        return {
+          theme: document.documentElement.getAttribute('data-theme'),
+          stored: localStorage.getItem('vu_theme_v1'),
+          btnText: btn.textContent.trim(),
+          iconState: btn.getAttribute('data-theme-icon'),
+          pressed: btn.getAttribute('aria-pressed'),
+          hasSunSvg: Boolean(btn.querySelector('svg[data-icon="sun"]')),
+          hasMoonSvg: Boolean(btn.querySelector('svg[data-icon="moon"]')),
+        };
+      })()`);
       assert.equal(sysCheck.theme, 'dark');
       assert.equal(sysCheck.stored, null);
-      assert.equal(sysCheck.btnText, 'Light');
+      assert.equal(sysCheck.btnText, '', 'Theme toggle must display only SVG icon, no text words');
+      assert.equal(sysCheck.iconState, 'moon', 'Dark mode must show moon icon');
+      assert.equal(sysCheck.pressed, 'true');
+      assert.equal(sysCheck.hasSunSvg, true);
+      assert.equal(sysCheck.hasMoonSvg, true);
       // Switch emulated media back to light for deterministic light-baseline tests
       await cdp.send('Emulation.setEmulatedMedia', {
         features: [{ name: 'prefers-color-scheme', value: 'light' }],
       });
       await cdp.waitFor("document.documentElement.getAttribute('data-theme') === 'light'", 4000, 'OS prefers-color-scheme: light update');
-      assert.equal(await cdp.eval("document.documentElement.getAttribute('data-theme')"), 'light');
+      const lightIcon = await cdp.eval("document.getElementById('vu-theme-toggle').getAttribute('data-theme-icon')");
+      assert.equal(lightIcon, 'sun', 'Light mode must show sun icon');
       assertNoBrowserErrors('System prefers-color-scheme dark/light');
     });
 
@@ -822,26 +834,31 @@ async function run() {
       assert.equal(pinRestored.emissiveChanged, true, 'Expected animated arrow pulse update over time');
       await snap('verify_floor3_pin_arrows.png');
 
-      // 5. Test Dark Mode persistence + 3D background theme update + Light Mode toggle back (plain text labels)
-      assert.equal(await cdp.eval("document.getElementById('vu3d-theme-toggle').textContent.trim()"), 'Dark');
+      // 5. Test Dark Mode persistence + 3D background theme update + Sun/Moon SVG icon toggles
+      assert.equal(await cdp.eval("document.getElementById('vu3d-theme-toggle').textContent.trim()"), '');
+      assert.equal(await cdp.eval("document.getElementById('vu3d-theme-toggle').getAttribute('data-theme-icon')"), 'sun');
       await cdp.eval("document.getElementById('vu3d-theme-toggle').click()");
       const darkState = await cdp.eval(`(() => ({
         attr: document.documentElement.getAttribute('data-theme'),
         stored: localStorage.getItem('vu_theme_v1'),
         bgHex: window.__VU_NAVIGATOR__.sceneManager.scene.background.getHex(),
         btnText: document.getElementById('vu3d-theme-toggle').textContent.trim(),
+        btnIcon: document.getElementById('vu3d-theme-toggle').getAttribute('data-theme-icon'),
         headerBtnText: document.getElementById('vu-theme-toggle').textContent.trim(),
+        headerBtnIcon: document.getElementById('vu-theme-toggle').getAttribute('data-theme-icon'),
       }))()`);
       assert.equal(darkState.attr, 'dark');
       assert.equal(darkState.stored, 'dark');
       assert.equal(darkState.bgHex, 0x0d1117);
-      assert.equal(darkState.btnText, 'Light');
-      assert.equal(darkState.headerBtnText, 'Light');
+      assert.equal(darkState.btnText, '');
+      assert.equal(darkState.btnIcon, 'moon');
+      assert.equal(darkState.headerBtnText, '');
+      assert.equal(darkState.headerBtnIcon, 'moon');
       await snap('verify_dark_mode_3d.png');
 
       await cdp.eval("document.getElementById('vu3d-theme-toggle').click()");
       assert.equal(await cdp.eval("localStorage.getItem('vu_theme_v1')"), 'light');
-      assert.equal(await cdp.eval("document.getElementById('vu3d-theme-toggle').textContent.trim()"), 'Dark');
+      assert.equal(await cdp.eval("document.getElementById('vu3d-theme-toggle').getAttribute('data-theme-icon')"), 'sun');
 
       // Exit back to 2D MAP and verify Dark Mode contrast on directions.html dropdowns & floor headings (ui1.png check)
       await cdp.eval("document.getElementById('btn-mode-2d').click()");
@@ -871,9 +888,90 @@ async function run() {
       assert.notEqual(dark2DStyles.numBg, 'rgb(255, 255, 255)', `roomSelect must not have white background in dark mode: ${JSON.stringify(dark2DStyles)}`);
       assert.notEqual(dark2DStyles.fhBg, 'rgb(255, 255, 255)', `floor-heading must not have white background in dark mode: ${JSON.stringify(dark2DStyles)}`);
       await snap('verify_dark_mode_2d_directions.png');
-      // Switch back to Light Mode before mobile tests
+      // Switch back to Light Mode before desktop unified-map & mobile tests
       await cdp.eval("document.getElementById('vu-theme-toggle').click()");
       assertNoBrowserErrors('Section 8 full verification');
+    });
+
+    await test('Unified Interactive 2D Maps & Desktop Map Legend replace all static SVG embeds across Homepage & Floor pages (B2, G, 4, 5, 9)', async () => {
+      resetErrors();
+      const scratchDir = 'C:\\Users\\jeis\\.gemini\\antigravity\\brain\\edef16da-96f0-48d9-b90a-a379bec4162a\\scratch';
+      fs.mkdirSync(scratchDir, { recursive: true });
+      const snap = async (filename) => {
+        await new Promise(r => setTimeout(r, 350));
+        const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(scratchDir, filename), Buffer.from(data, 'base64'));
+      };
+
+      // 1. Desktop Homepage embedded interactive 2D map + Desktop Map Legend
+      await cdp.navigate(`${baseUrl}/index.html`);
+      await cdp.waitFor("document.querySelector('#home-interactive-map-host .vu2d-svg .vu2d-room')", 10000, 'Homepage embedded interactive 2D SVG map');
+      const homeMapAudit = await cdp.eval(`(() => {
+        const host = document.getElementById('home-interactive-map-host');
+        const legendItems = [...host.querySelectorAll('.vu-emap-legend-panel [data-legend-item]')].map(e => e.dataset.legendItem);
+        const legendRect = host.querySelector('.vu-emap-legend-panel').getBoundingClientRect();
+        const stageRect = host.querySelector('.vu-emap-stage-wrap').getBoundingClientRect();
+        return {
+          staticObjects: document.querySelectorAll('object[type="image/svg+xml"]').length,
+          hasInteractiveSvg: Boolean(host.querySelector('.vu2d-svg')),
+          roomCount: host.querySelectorAll('.vu2d-room').length,
+          floorChips: host.querySelectorAll('.vu-emap-floor-strip .vu2d-floor-chip').length,
+          legendItemCount: legendItems.length,
+          hasRequiredLegend: ['selected-room', 'destination-pin', 'start-marker', 'route-line', 'elevators', 'stairs-up', 'stairs-down', 'restrooms', 'entrance', 'exit', 'construction', 'cat-office', 'cat-lab', 'cat-study'].every(id => legendItems.includes(id)),
+          legendSideBySide: legendRect.left >= stageRect.right - 2,
+          pinnedHiddenWhenIdle: getComputedStyle(host.querySelector('.vu-emap-pinned-pill')).display === 'none',
+          destHiddenWhenIdle: getComputedStyle(host.querySelector('.vu-emap-dest')).display === 'none',
+          themeIcon: document.getElementById('vu-theme-toggle').getAttribute('data-theme-icon'),
+          themeText: document.getElementById('vu-theme-toggle').textContent.trim(),
+        };
+      })()`);
+      assert.equal(homeMapAudit.staticObjects, 0, 'Zero static <object> SVG maps allowed');
+      assert.equal(homeMapAudit.hasInteractiveSvg, true);
+      assert.ok(homeMapAudit.roomCount >= 8, `Expected Ground Floor interactive rooms, got ${homeMapAudit.roomCount}`);
+      assert.equal(homeMapAudit.floorChips, 12);
+      assert.equal(homeMapAudit.hasRequiredLegend, true, `Missing legend categories: ${JSON.stringify(homeMapAudit)}`);
+      assert.equal(homeMapAudit.legendSideBySide, true, 'Desktop Map Legend must sit beside the map, never overlapping it');
+      assert.equal(homeMapAudit.pinnedHiddenWhenIdle, true, 'Pinned pill must be hidden when no room is selected');
+      assert.equal(homeMapAudit.destHiddenWhenIdle, true, 'Destination bar must be hidden when no room is selected');
+      assert.equal(homeMapAudit.themeIcon, 'sun');
+      assert.equal(homeMapAudit.themeText, '');
+
+      // Scroll embedded map into view and capture Light & Dark screenshots
+      await cdp.eval("document.getElementById('home-interactive-map').scrollIntoView({ behavior: 'instant', block: 'start' })");
+      await snap('unify_desktop_home_interactive_light.png');
+      await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+      assert.equal(await cdp.eval("document.getElementById('vu-theme-toggle').getAttribute('data-theme-icon')"), 'moon');
+      await snap('unify_desktop_home_interactive_dark.png');
+      await cdp.eval("document.getElementById('vu-theme-toggle').click()");
+
+      // 2. Floor pages auto-load their exact interactive 2D map with zero static <object> embeds
+      const floorChecks = [
+        { path: '/floors/floor-b2.html', expectedFloor: 'B2', expectedTitle: 'Basement 2', snapName: 'unify_desktop_floor_b2_legend.png' },
+        { path: '/floors/floor-g.html', expectedFloor: 'G', expectedTitle: 'Ground Floor', snapName: null },
+        { path: '/floors/floor-4.html', expectedFloor: '4', expectedTitle: 'Floor 4', snapName: 'unify_desktop_floor_4_interactive.png' },
+        { path: '/floors/floor-5.html', expectedFloor: '5', expectedTitle: 'Floor 5', snapName: null },
+        { path: '/floors/floor-9.html', expectedFloor: '9', expectedTitle: 'Floor 9', snapName: null },
+      ];
+      for (const fc of floorChecks) {
+        await cdp.navigate(`${baseUrl}${fc.path}`);
+        await cdp.waitFor("document.querySelector('.vu-emap-host .vu2d-svg')", 10000, `Interactive 2D SVG on ${fc.path}`);
+        const res = await cdp.eval(`(() => ({
+          staticObjects: document.querySelectorAll('object[type="image/svg+xml"]').length,
+          mountedFloor: document.querySelector('.vu-emap-shell')?.dataset.embeddedFloor,
+          heading: document.querySelector('.vu-emap-floor-heading')?.textContent.trim(),
+          hasSvg: Boolean(document.querySelector('.vu-emap-host .vu2d-svg')),
+          hasLegend: document.querySelectorAll('.vu-emap-legend-panel [data-legend-item]').length >= 20,
+          noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+        }))()`);
+        assert.equal(res.staticObjects, 0, `Static SVG <object> still present on ${fc.path}`);
+        assert.equal(res.mountedFloor, fc.expectedFloor);
+        assert.equal(res.heading, fc.expectedTitle);
+        assert.equal(res.hasSvg, true);
+        assert.equal(res.hasLegend, true);
+        assert.equal(res.noOverflow, true);
+        if (fc.snapName) await snap(fc.snapName);
+      }
+      assertNoBrowserErrors('Unified Interactive 2D Maps & Desktop Legend');
     });
 
     // Track requested URLs so we can assert Three.js is NEVER downloaded on mobile
@@ -999,12 +1097,48 @@ async function run() {
       const afterPrevIdx = await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.activeStepIdx");
       assert.equal(afterPrevIdx, followStart.stepCount - 2);
 
-      // Test Dark Mode inside Mobile 2D Navigator
+      // Open Mobile Map Key bottom sheet DURING active Follow Navigation -> verify legend renders & active route is untouched
+      await cdp.eval("document.getElementById('vu2d-legend-btn').click()");
+      await cdp.waitFor("document.getElementById('vu-legend-modal')?.classList.contains('open')", 5000, 'Mobile Map Key bottom sheet open');
+      const mobileLegendCheck = await cdp.eval(`(() => {
+        const modal = document.getElementById('vu-legend-modal');
+        const m = window.__VU_NAVIGATOR__.mobileNavigator;
+        return {
+          open: modal.classList.contains('open') && !modal.hidden,
+          itemCount: modal.querySelectorAll('[data-legend-item]').length,
+          followModePreserved: m.followMode,
+          stepIdxPreserved: m.activeStepIdx,
+          destPreserved: m.selectedRoom?.id,
+          floorPreserved: m.activeFloor,
+          routePreserved: Boolean(m.currentRoute),
+        };
+      })()`);
+      assert.equal(mobileLegendCheck.open, true);
+      assert.ok(mobileLegendCheck.itemCount >= 20, `Expected >=20 legend entries, got ${mobileLegendCheck.itemCount}`);
+      assert.equal(mobileLegendCheck.followModePreserved, true);
+      assert.equal(mobileLegendCheck.stepIdxPreserved, afterPrevIdx);
+      assert.equal(mobileLegendCheck.destPreserved, 'cafeteria');
+      assert.equal(mobileLegendCheck.routePreserved, true);
+      await snapMobile('unify_mobile_follow_legend_light.png');
+
+      // Test Dark Mode inside Mobile 2D Navigator with Map Key open -> verify Moon SVG icon (zero text) & dark legend sheet
+      await cdp.eval("document.getElementById('vu-legend-close-btn').click()");
+      assert.equal(await cdp.eval("document.getElementById('vu-legend-modal').hidden"), true);
+      assert.equal(await cdp.eval("window.__VU_NAVIGATOR__.mobileNavigator.followMode"), true, 'Closing Map Key must NOT exit Follow Navigation');
+      assert.equal(await cdp.eval("document.getElementById('vu2d-theme-toggle').textContent.trim()"), '');
+      assert.equal(await cdp.eval("document.getElementById('vu2d-theme-toggle').getAttribute('data-theme-icon')"), 'sun');
+
       await cdp.eval("document.getElementById('vu2d-theme-toggle').click()");
       assert.equal(await cdp.eval("document.documentElement.getAttribute('data-theme')"), 'dark');
+      assert.equal(await cdp.eval("document.getElementById('vu2d-theme-toggle').getAttribute('data-theme-icon')"), 'moon');
       await snapMobile('verify_mobile_2d_dark_mode.png');
+      await cdp.eval("document.getElementById('vu2d-legend-btn').click()");
+      await cdp.waitFor("document.getElementById('vu-legend-modal')?.classList.contains('open')", 5000);
+      await snapMobile('unify_mobile_follow_legend_dark.png');
+      await cdp.eval("document.getElementById('vu-legend-close-btn').click()");
       await cdp.eval("document.getElementById('vu2d-theme-toggle').click()");
       assert.equal(await cdp.eval("document.documentElement.getAttribute('data-theme')"), 'light');
+      assert.equal(await cdp.eval("document.getElementById('vu2d-theme-toggle').getAttribute('data-theme-icon')"), 'sun');
 
       // Cancel Navigation and verify complete state cleanup
       await cdp.eval("document.getElementById('vu2d-follow-cancel').click()");
@@ -1165,21 +1299,25 @@ async function run() {
           await cdp.eval("document.getElementById('vu2d-theme-toggle').click()");
         }
 
-        // Verify floors/floor-b2.html zero overflow & segmented 3-button toggle on 320px and 360px (fixes a4.png)
+        // Verify floors/floor-b2.html zero overflow, live interactive 2D map (zero static <object>), & segmented 3-button toggle on 320px and 360px
         if (vp.width === 320 || vp.width === 360) {
           await cdp.navigate(`${baseUrl}/floors/floor-b2.html`);
-          await cdp.waitFor("document.querySelector('.floor-3d-cta')", 10000);
+          await cdp.waitFor("document.querySelector('.floor-3d-cta') && document.querySelector('.vu-emap-host .vu2d-svg')", 10000);
           const flCheck = await cdp.eval(`(() => {
             const btns = [...document.querySelectorAll('.floor-plan-toggle .toggle-btn')];
             return {
               scrollWidth: document.documentElement.scrollWidth,
               innerWidth: window.innerWidth,
               noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+              staticObjects: document.querySelectorAll('object[type="image/svg+xml"]').length,
+              hasInteractiveSvg: Boolean(document.querySelector('.vu-emap-host .vu2d-svg')),
               btnCount: btns.length,
               allMin44: btns.every(b => b.getBoundingClientRect().height >= 43.5),
             };
           })()`);
           assert.equal(flCheck.noOverflow, true, `Overflow on floor-b2.html at ${vp.width}px: ${JSON.stringify(flCheck)}`);
+          assert.equal(flCheck.staticObjects, 0);
+          assert.equal(flCheck.hasInteractiveSvg, true);
           assert.equal(flCheck.btnCount, 3);
           assert.equal(flCheck.allMin44, true, `Toggle buttons < 44px height at ${vp.width}px: ${JSON.stringify(flCheck)}`);
           if (vp.snapFloor) {

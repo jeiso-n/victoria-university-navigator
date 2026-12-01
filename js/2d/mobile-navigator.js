@@ -17,6 +17,13 @@ import {
 import { NavigationGraph } from '../3d/navigation-graph.js';
 import { IndoorPathfinder } from '../3d/pathfinder.js';
 import { InteractiveSvgMapEngine } from './svg-map-engine.js';
+import {
+  syncThemeToggleButton,
+  THEME_ICON_BUTTON_INNER,
+  LUCIDE_LAYERS_SVG,
+  LUCIDE_SEARCH_SVG,
+  openMapLegendSheet,
+} from './map-legend.js';
 
 export class Mobile2DNavigator {
   constructor(options = {}) {
@@ -82,12 +89,18 @@ export class Mobile2DNavigator {
             <strong>VU Navigator</strong>
             <span id="vu2d-active-floor-sub">Ground Floor · Interactive 2D Map</span>
           </div>
-          <button type="button" class="vu-theme-btn vu2d-theme-btn" id="vu2d-theme-toggle" aria-label="Toggle theme">${this.isDark ? 'Light' : 'Dark'}</button>
+          <div class="vu2d-header-actions">
+            <button type="button" class="vu-legend-trigger-btn vu2d-legend-btn" id="vu2d-legend-btn" aria-label="Open Map Key and Legend" title="Map Key &amp; Legend">
+              ${LUCIDE_LAYERS_SVG}
+              <span class="vu2d-legend-label">Map Key</span>
+            </button>
+            <button type="button" class="vu-theme-btn vu2d-theme-btn" id="vu2d-theme-toggle" aria-label="Toggle theme">${THEME_ICON_BUTTON_INNER}</button>
+          </div>
         </div>
 
         <div class="vu2d-search-row">
           <div class="vu2d-search-field">
-            <span class="vu2d-search-ico" aria-hidden="true">🔍</span>
+            <span class="vu2d-search-ico" aria-hidden="true">${LUCIDE_SEARCH_SVG}</span>
             <input type="search" id="vu2d-search-input" placeholder="Search room, restroom, cafe, lab…" autocomplete="off" spellcheck="false" aria-label="Search destination">
             <button type="button" class="vu2d-search-clear" id="vu2d-search-clear" aria-label="Clear search" hidden>&times;</button>
           </div>
@@ -210,7 +223,11 @@ export class Mobile2DNavigator {
     const el = this.overlayEl;
 
     el.querySelector('#vu2d-close-btn').addEventListener('click', () => this.close());
-    el.querySelector('#vu2d-theme-toggle').addEventListener('click', () => this.onThemeToggle());
+    const themeBtn = el.querySelector('#vu2d-theme-toggle');
+    syncThemeToggleButton(themeBtn, this.isDark);
+    themeBtn.addEventListener('click', () => this.onThemeToggle());
+    const legendBtn = el.querySelector('#vu2d-legend-btn');
+    legendBtn.addEventListener('click', () => openMapLegendSheet(legendBtn));
 
     // Floor strip buttons
     el.querySelectorAll('.vu2d-floor-chip').forEach(btn => {
@@ -322,10 +339,7 @@ export class Mobile2DNavigator {
     this.isDark = Boolean(isDark);
     if (this.overlayEl) {
       const btn = this.overlayEl.querySelector('#vu2d-theme-toggle');
-      if (btn) {
-        btn.textContent = this.isDark ? 'Light' : 'Dark';
-        btn.classList.toggle('is-dark', this.isDark);
-      }
+      syncThemeToggleButton(btn, this.isDark);
     }
     if (this.mapEngine) {
       this.mapEngine.setTheme(this.isDark);

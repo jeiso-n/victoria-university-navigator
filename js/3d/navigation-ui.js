@@ -12,6 +12,12 @@ import {
   searchRooms,
   formatFloorLabel,
 } from '../data/building-data.js';
+import {
+  syncThemeToggleButton,
+  THEME_ICON_BUTTON_INNER,
+  LUCIDE_LAYERS_SVG,
+  openMapLegendSheet,
+} from '../2d/map-legend.js';
 
 const STORAGE_KEY = 'vu_nav_state_v1';
 const THEME_KEY = 'vu_theme_v1';
@@ -62,6 +68,7 @@ class NavigatorController {
     this.initPromise = null;
     this.mobileNavigator = null;
     this.mobileInitPromise = null;
+    this.embeddedMaps = [];
 
     this.activeFloor = detectInitialFloorFromPage() || 'G';
     this.viewMode = 'building';
@@ -79,9 +86,31 @@ class NavigatorController {
     this.bindSystemThemeListener();
     this.mountToggle();
     this.enhance2DPages();
+    this.mountEmbeddedInteractiveMaps();
     this.syncResponsiveModeUI();
     this.bindResponsiveEvents();
     this.restoreFromUrlOrState();
+  }
+
+  async mountEmbeddedInteractiveMaps() {
+    const hosts = [...document.querySelectorAll('[data-vu-interactive-map]')];
+    if (!hosts.length) return;
+    const { EmbeddedInteractiveMap } = await import('../2d/embedded-map-widget.js');
+    for (const host of hosts) {
+      if (host.dataset.vuMapMounted === 'true') continue;
+      host.dataset.vuMapMounted = 'true';
+      const floorCode = host.dataset.floor || detectInitialFloorFromPage() || 'G';
+      const showFloorStrip = host.dataset.showFloorStrip === 'true';
+      const widget = new EmbeddedInteractiveMap(host, {
+        initialFloor: floorCode,
+        showFloorStrip,
+        isDark: this.theme === 'dark',
+        onOpenFullScreen: ({ floor, room, enterFollow }) => {
+          this.openMobile2D({ floor, room, enterFollow });
+        },
+      });
+      this.embeddedMaps.push(widget);
+    }
   }
 
   bindSystemThemeListener() {
@@ -164,14 +193,8 @@ class NavigatorController {
       } catch (_) { }
     }
 
-    const label = isDark ? 'Light' : 'Dark';
-    const aria = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
     [document.getElementById('vu-theme-toggle'), document.getElementById('vu3d-theme-toggle')].forEach(btn => {
-      if (!btn) return;
-      btn.textContent = label;
-      btn.setAttribute('aria-label', aria);
-      btn.setAttribute('title', aria);
-      btn.classList.toggle('is-dark', isDark);
+      syncThemeToggleButton(btn, isDark);
     });
 
     if (this.sceneManager) {
@@ -179,6 +202,9 @@ class NavigatorController {
     }
     if (this.mobileNavigator) {
       this.mobileNavigator.setTheme(isDark);
+    }
+    if (this.embeddedMaps && this.embeddedMaps.length) {
+      this.embeddedMaps.forEach(m => m.setTheme(isDark));
     }
   }
 
@@ -217,8 +243,15 @@ class NavigatorController {
       toggle.querySelector('#btn-mode-2d').addEventListener('click', () => {
         if (this.isMobileMode) {
           this.openMobile2D({ floor: detectInitialFloorFromPage() || this.activeFloor || 'G' });
-        } else {
+        } else if (this.is3DActive) {
           this.switchTo2D();
+        } else {
+          const embeddedHost = document.querySelector('[data-vu-interactive-map]');
+          if (embeddedHost) {
+            embeddedHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else {
+            this.openMobile2D({ floor: detectInitialFloorFromPage() || this.activeFloor || 'G' });
+          }
         }
       });
       toggle.querySelector('#btn-mode-3d').addEventListener('click', () => this.switchTo3D());
@@ -229,6 +262,7 @@ class NavigatorController {
       themeBtn.type = 'button';
       themeBtn.id = 'vu-theme-toggle';
       themeBtn.className = 'vu-theme-btn';
+      themeBtn.innerHTML = THEME_ICON_BUTTON_INNER;
       themeBtn.addEventListener('click', () => this.toggleTheme());
       const hamburger = headerInner.querySelector('.nav-hamburger');
       if (hamburger && hamburger.parentNode === headerInner) {
@@ -415,6 +449,16 @@ class NavigatorController {
     }
     document.body.classList.remove('vu-3d-open');
 
+    // Sync selected room / floor back to any embedded interactive 2D map
+    if (this.embeddedMaps && this.embeddedMaps.length) {
+      const primaryMap = this.embeddedMaps[0];
+      if (this.selectedRoom) {
+        primaryMap.selectRoom(this.selectedRoom, { autoRoute: Boolean(this.currentRoute), enterFollow: false });
+      } else if (this.activeFloor) {
+        primaryMap.setFloor(this.activeFloor, { resetZoom: false });
+      }
+    }
+
     // Sync selected room / search state back to 2D experience
     if (this.selectedRoom) {
       writeSavedState({ selectedRoomId: this.selectedRoom.id, activeFloor: this.selectedRoom.floor });
@@ -478,7 +522,11 @@ class NavigatorController {
           <button type="button" class="vu3d-view-btn" data-view="exploded">Exploded</button>
           <button type="button" class="vu3d-view-btn" id="vu3d-btn-topdown">Map View</button>
           <button type="button" class="vu3d-view-btn" id="vu3d-btn-reset">Reset View</button>
-          <button type="button" class="vu-theme-btn vu3d-theme-btn" id="vu3d-theme-toggle" aria-label="Toggle Dark Mode">Dark</button>
+          <button type="button" class="vu-legend-trigger-btn vu3d-legend-btn" id="vu3d-legend-btn" aria-label="Open Map Key and Legend" title="Map Key &amp; Legend">
+            ${LUCIDE_LAYERS_SVG}
+            <span>Map Key</span>
+          </button>
+          <button type="button" class="vu-theme-btn vu3d-theme-btn" id="vu3d-theme-toggle" aria-label="Toggle theme">${THEME_ICON_BUTTON_INNER}</button>
         </div>
 
         <button type="button" class="vu3d-mobile-panel-toggle" id="vu3d-mobile-panel-toggle">
@@ -578,7 +626,7 @@ class NavigatorController {
     document.body.appendChild(overlay);
     this.overlayEl = overlay;
     this.bindOverlayEvents();
-    this.applyTheme(this.theme);
+    this.applyTheme(this.theme, { persist: false });
   }
 
   bindOverlayEvents() {
@@ -586,6 +634,10 @@ class NavigatorController {
 
     el.querySelector('#vu3d-back-2d').addEventListener('click', () => this.switchTo2D());
     el.querySelector('#vu3d-theme-toggle').addEventListener('click', () => this.toggleTheme());
+    const legendBtn3d = el.querySelector('#vu3d-legend-btn');
+    if (legendBtn3d) {
+      legendBtn3d.addEventListener('click', () => openMapLegendSheet(legendBtn3d));
+    }
     el.querySelector('#vu3d-prev-floor').addEventListener('click', () => this.stepFloor(-1));
     el.querySelector('#vu3d-next-floor').addEventListener('click', () => this.stepFloor(1));
 

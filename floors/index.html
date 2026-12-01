@@ -138,12 +138,35 @@
       </div>
 
       <div class="building-info">
-        <p>📍 <strong>Main Entrance:</strong> Ground Floor, Market Plaza</p>
-        <p>🛗 <strong>Elevators &amp; Stairs:</strong> Access to all floors B2 through Floor 9</p>
-        <p>🔍 <strong>Room Navigation:</strong> Search room code or click floor for layout map</p>
-        <p>🎓 <strong>Student Inquiries:</strong> Student Support Office on Ground Floor (G02)</p>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#128205;</span>
+          <p class="building-info-copy"><strong>Main Entrance:</strong> Ground Floor, Market Plaza (between Marketing Office &amp; Pharmacy)</p>
+        </div>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#128727;</span>
+          <p class="building-info-copy"><strong>Elevators &amp; Stairs:</strong> Dual-elevator core and stairs across Basement 2 through Floor 9</p>
+        </div>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#128269;</span>
+          <p class="building-info-copy"><strong>Smart Wayfinding:</strong> Search room codes, restrooms, cafeteria or offices for guided routes</p>
+        </div>
+        <div class="building-info-item">
+          <span class="building-info-ico" aria-hidden="true">&#127891;</span>
+          <p class="building-info-copy"><strong>Student Inquiries:</strong> Visit Student Support Office on Ground Floor (Room G02)</p>
+        </div>
       </div>
     </div>
+
+    <!-- ── UNIFIED INTERACTIVE 2D CAMPUS MAP ── -->
+    <section class="home-interactive-map-section" id="floors-interactive-map" aria-label="Interactive 2D Campus Map">
+      <div
+        class="svg-map-container vu-emap-host"
+        id="floors-interactive-map-host"
+        data-vu-interactive-map="true"
+        data-floor="G"
+        data-show-floor-strip="true"
+      ></div>
+    </section>
   </main>
 
   <!-- ── OFFICIAL INSTITUTIONAL FOOTER ── -->
